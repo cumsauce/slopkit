@@ -30,3 +30,9 @@ app.add_plugins(slopkit::SlopkitPlugin);
 
 A component goes here when two apps can use it. Keep it generic (no app
 types), give it tests, and add it to the list above.
+
+## Designs
+
+slopkit holds no HTML prototypes. Each app keeps its own (Modeler's in
+`modeler/design`, which generates its `tokens.css` from this crate's
+`src/lib.rs`).

@@ -4,8 +4,7 @@
 //!
 //! - **Tokens**: the colours ([`BG`], [`PANEL`], [`RAISE`], [`LINE`], [`FG`],
 //!   [`DIM`], [`FAINT`], [`ACCENT`], ...), type sizes ([`Type`]), spacing
-//!   ([`GAP`], [`PAD`]) and radii. [`theme`] retunes Feathers' own widgets
-//!   (text inputs, the few Feathers buttons left) to the same palette.
+//!   ([`GAP`], [`PAD`]) and radii.
 //! - **Text**: [`text`] with a [`Type`] (body, small, caption = small
 //!   uppercase heading, mono, title).
 //! - **Icons**: [`Icon`], drawn once into anti-aliased white images
@@ -17,12 +16,20 @@
 //!   that state, so selection and hover look the same everywhere. Clicks go
 //!   through ordinary `PointerClick` observers on the entity.
 
+//! - **Controls** on Bevy's headless widgets: [`text_field`] (with
+//!   [`TextFieldFrame`]), [`slider`] and [`color_input`].
+//!
+//! Add [`SlopkitPlugin`] (or [`ds_plugin`]) once. Nothing here depends on
+//! Feathers.
+
 // A kit: some pieces (Card, Primary, badge, ...) wait for their first user.
 #![allow(dead_code)]
 
-use bevy::feathers::constants::fonts;
-use bevy::feathers::theme::ThemeProps;
-use bevy::feathers::tokens::semantic;
+mod color_input;
+mod text_field;
+
+pub use color_input::{ColorInput, color_input};
+pub use text_field::{TextField, TextFieldFrame, text_field};
 use bevy::picking::hover::Hovered;
 
 use bevy::{
@@ -138,50 +145,6 @@ pub const RADIUS: f32 = 5.0;
 pub const ROW_H: f32 = 32.0;
 pub const TAB_INDICATOR: f32 = 2.0;
 
-// ---------- theme ----------
-
-/// Feathers' dark theme retuned to these tokens (its text inputs and any
-/// Feathers button left match the rest).
-pub fn theme() -> ThemeProps {
-    let mut t = bevy::feathers::dark_theme::create_dark_theme();
-    for (k, c) in [
-        (semantic::SURFACE_WINDOW, BG),
-        (semantic::SURFACE_PANE_BODY, PANEL),
-        (semantic::SURFACE_PANE_HEADER, OVERLAY),
-        (semantic::SURFACE_SUBPANE_BODY, PANEL),
-        (semantic::SURFACE_SUBPANE_HEADER, RAISE),
-        (semantic::SURFACE_GROUP, RAISE),
-        (semantic::SURFACE_DIALOG, PANEL),
-        (semantic::SURFACE_MENU, PANEL),
-        (semantic::BORDER_DEFAULT, LINE),
-        (semantic::TEXT_DEFAULT, FG),
-        (semantic::TEXT_DIM, DIM),
-        (semantic::TEXT_ON_ACCENT, ON_ACCENT),
-        (semantic::FILL_ACCENT_DEFAULT, ACCENT),
-        (semantic::FILL_ACCENT_HOVER, hex(0x8bb9ff)),
-        (semantic::FILL_ACCENT_PRESSED, hex(0x9cc4ff)),
-        (semantic::FILL_SOLID_DEFAULT, RAISE),
-        (semantic::FILL_SOLID_HOVER, HOVER),
-        (semantic::FILL_SOLID_PRESSED, PRESSED),
-        (semantic::FILL_ITEM_HOVER, HOVER),
-        (semantic::FILL_ITEM_PRESSED, PRESSED),
-        (semantic::FILL_FIELD_DEFAULT, FIELD),
-        (semantic::FILL_FIELD_HOVER, FIELD),
-        (semantic::FILL_FIELD_PRESSED, FIELD),
-        (semantic::FOCUS_RING, ACCENT),
-    ] {
-        t.semantic_base.insert(k, c);
-    }
-    t.semantic_overrides.clear();
-    // Feathers draws text-input text in "text on accent" (white on its grey
-    // fields); here that token is dark, for text on the blue accent.
-    t.token_assignments.insert(
-        bevy::feathers::tokens::TEXT_INPUT_TEXT,
-        semantic::TEXT_DEFAULT,
-    );
-    t
-}
-
 // ---------- text ----------
 
 /// The type scale.
@@ -268,30 +231,31 @@ pub enum Face {
     Mono,
 }
 
-static PLEX: std::sync::OnceLock<[Handle<Font>; 4]> = std::sync::OnceLock::new();
+/// The kit's faces (IBM Plex), by [`Face`]: fixed handles, filled when the
+/// plugin starts, so a handle taken at any time is the right one.
+const PLEX: [Handle<Font>; 4] = [
+    bevy::asset::uuid_handle!("5c8a3f52-7e0b-4d3c-9f21-6a1d2b7e4c01"),
+    bevy::asset::uuid_handle!("5c8a3f52-7e0b-4d3c-9f21-6a1d2b7e4c02"),
+    bevy::asset::uuid_handle!("5c8a3f52-7e0b-4d3c-9f21-6a1d2b7e4c03"),
+    bevy::asset::uuid_handle!("5c8a3f52-7e0b-4d3c-9f21-6a1d2b7e4c04"),
+];
 
-/// The handle for a face (Feathers' Fira before [`ds_plugin`] loaded Plex).
-pub fn font(assets: &AssetServer, face: Face) -> Handle<Font> {
-    match PLEX.get() {
-        Some(h) => h[face as usize].clone(),
-        None => assets.load(match face {
-            Face::Mono => fonts::MONO,
-            Face::SemiBold => fonts::BOLD,
-            _ => fonts::REGULAR,
-        }),
-    }
+/// The handle for a face. (`assets` is unused; kept so callers need not
+/// change.)
+pub fn font(_assets: &AssetServer, face: Face) -> Handle<Font> {
+    PLEX[face as usize].clone()
 }
 
 fn load_plex(mut fonts: ResMut<Assets<Font>>) {
-    if PLEX.get().is_some() {
-        return;
+    let files: [&'static [u8]; 4] = [
+        include_bytes!("../assets/IBMPlexSans-Regular.ttf"),
+        include_bytes!("../assets/IBMPlexSans-Medium.ttf"),
+        include_bytes!("../assets/IBMPlexSans-SemiBold.ttf"),
+        include_bytes!("../assets/IBMPlexMono-Regular.ttf"),
+    ];
+    for (handle, bytes) in PLEX.iter().zip(files) {
+        let _ = fonts.insert(handle, Font::from_bytes(bytes.to_vec()));
     }
-    let mut add = |bytes: &'static [u8]| fonts.add(Font::from_bytes(bytes.to_vec()));
-    let a = add(include_bytes!("../assets/IBMPlexSans-Regular.ttf"));
-    let b = add(include_bytes!("../assets/IBMPlexSans-Medium.ttf"));
-    let c = add(include_bytes!("../assets/IBMPlexSans-SemiBold.ttf"));
-    let d = add(include_bytes!("../assets/IBMPlexMono-Regular.ttf"));
-    let _ = PLEX.set([a, b, c, d]);
 }
 
 // ---------- icons ----------
@@ -1316,137 +1280,31 @@ fn paint_sliders(
     }
 }
 
+/// Everything the kit needs: icons, fonts, painting of [`Ui`] pieces and
+/// sliders, text fields and colour inputs, and Bevy's tab navigation and
+/// pointer cursors (which Feathers used to add).
+pub struct SlopkitPlugin;
+
+impl Plugin for SlopkitPlugin {
+    fn build(&self, app: &mut App) {
+        ds_plugin(app);
+    }
+}
+
 pub fn ds_plugin(app: &mut App) {
+    if !app.is_plugin_added::<bevy::input_focus::tab_navigation::TabNavigationPlugin>() {
+        app.add_plugins(bevy::input_focus::tab_navigation::TabNavigationPlugin);
+    }
+    if !app.is_plugin_added::<bevy::picking::cursor::CursorIconPlugin>() {
+        app.add_plugins(bevy::picking::cursor::CursorIconPlugin);
+    }
     app.init_resource::<Icons>()
-        .add_observer(focus_text_field_padding)
+        .add_observer(text_field::focus_padding)
         .add_systems(
             PreStartup,
             load_plex.run_if(resource_exists::<Assets<Font>>),
         )
-        .add_systems(
-            Update,
-            style_new_text_cursors.run_if(resource_exists::<bevy::feathers::theme::UiTheme>),
-        )
+        .add_systems(Update, text_field::style_cursors)
         .add_systems(PostUpdate, (paint, paint_sliders));
-}
-
-/// The padding belongs to the same field as its editable content. A press
-/// on a separate control inside the container still goes to that control.
-fn focus_text_field_padding(
-    mut request: On<bevy::input_focus::AcquireFocus>,
-    frames: Query<&Children, With<bevy::feathers::controls::FeathersTextInputContainer>>,
-    editors: Query<
-        (),
-        (
-            With<bevy::text::EditableText>,
-            Without<bevy::ui::InteractionDisabled>,
-        ),
-    >,
-    mut focus: ResMut<bevy::input_focus::InputFocus>,
-) {
-    let target = request.original_event_target();
-    if target == request.focused_entity
-        && let Ok(children) = frames.get(target)
-        && let Some(editor) = children.iter().find(|child| editors.contains(*child))
-    {
-        focus.set(editor, bevy::input_focus::FocusCause::Pressed);
-        request.propagate(false);
-    }
-}
-
-/// Feathers 0.20 updates cursor colors only when the theme changes, so an
-/// input spawned later otherwise keeps its dark default cursor on our dark
-/// field. Apply the same theme tokens to newly spawned inputs as well.
-fn style_new_text_cursors(
-    theme: Res<bevy::feathers::theme::UiTheme>,
-    mut inputs: Query<(
-        Ref<bevy::feathers::controls::FeathersTextInput>,
-        &mut bevy::text::TextCursorStyle,
-        &mut bevy::text::EditableText,
-        Option<&bevy::feathers::theme::ThemeContext>,
-    )>,
-) {
-    use bevy::feathers::{theme::SurfaceLevel, tokens};
-    for (input, mut style, mut editor, context) in &mut inputs {
-        if !input.is_added() && !style.is_added() && !editor.is_added() && !theme.is_changed() {
-            continue;
-        }
-        let context = context.map_or(SurfaceLevel::Base, |c| c.0);
-        style.color = theme.context_color(&tokens::TEXT_INPUT_CURSOR, context);
-        style.selection_color = theme.context_color(&tokens::TEXT_INPUT_SELECTION, context);
-        style.unfocused_selection_color =
-            theme.context_color(&tokens::TEXT_INPUT_SELECTION_UNFOCUSED, context);
-        // Feathers defaults to 0.3 em, a block over four pixels wide at the
-        // regular field size. A 0.12 em insertion bar remains visible while
-        // leaving adjacent glyphs readable.
-        if editor.cursor_width != 0.12 {
-            editor.cursor_width = 0.12;
-        }
-    }
-}
-
-#[cfg(test)]
-mod cursor_tests {
-    use super::*;
-    use bevy::{
-        feathers::{
-            controls::FeathersTextInput,
-            theme::{SurfaceLevel, UiTheme},
-            tokens,
-        },
-        text::{EditableText, TextCursorStyle},
-    };
-
-    #[test]
-    fn pressing_the_field_padding_focuses_the_editor() {
-        use bevy::feathers::controls::FeathersTextInputContainer;
-        use bevy::input_focus::{AcquireFocus, InputFocus};
-        let mut app = App::new();
-        app.init_resource::<InputFocus>()
-            .add_observer(focus_text_field_padding);
-        let window = app.world_mut().spawn_empty().id();
-        let frame = app.world_mut().spawn(FeathersTextInputContainer).id();
-        let editor = app
-            .world_mut()
-            .spawn((EditableText::default(), ChildOf(frame)))
-            .id();
-        app.world_mut().trigger(AcquireFocus {
-            focused_entity: frame,
-            window,
-        });
-        assert_eq!(app.world().resource::<InputFocus>().get(), Some(editor));
-    }
-
-    #[test]
-    fn input_created_after_theme_gets_visible_themed_cursor() -> Result<(), &'static str> {
-        let mut app = App::new();
-        app.insert_resource(UiTheme(theme()))
-            .add_systems(Update, style_new_text_cursors);
-        app.update(); // The theme's initial change has already been observed.
-        let input = app
-            .world_mut()
-            .spawn((
-                FeathersTextInput,
-                TextCursorStyle::default(),
-                EditableText::default(),
-            ))
-            .id();
-        app.update();
-        let style = app
-            .world()
-            .get::<TextCursorStyle>(input)
-            .ok_or("missing cursor style")?;
-        let expected = app
-            .world()
-            .resource::<UiTheme>()
-            .context_color(&tokens::TEXT_INPUT_CURSOR, SurfaceLevel::Base);
-        assert_eq!(style.color, expected);
-        assert_ne!(style.color, TextCursorStyle::default().color);
-        let editor = app
-            .world()
-            .get::<EditableText>(input)
-            .ok_or("missing editor")?;
-        assert!((editor.cursor_width - 0.12).abs() < 1e-5);
-        Ok(())
-    }
+    color_input::plugin(app);
 }

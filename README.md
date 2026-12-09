@@ -5,12 +5,12 @@ the same look. It started as Modeler's `modeler_ui` crate.
 
 - **Tokens**: colours (`BG`, `PANEL`, `RAISE`, `LINE`, `FG`, `DIM`, `ACCENT`,
   ...), the type scale (`Type`), spacing and radii.
-- **Text and fonts**: `text`, `text_in`, `font` (IBM Plex, embedded).
+- **Text and fonts**: `text`, `text_in`, `face`, `font_at` (IBM Plex, embedded).
 - **Icons**: `Icon`, `icon` (Lucide line icons, tinted where used).
 - **Pieces**: `Ui` kinds (tabs, rows, chips, buttons), `paint`, `section`,
   `badge`, `kbd`, `kv`, `divider`, `swatch`, `dot`.
 - **Controls** on Bevy's headless widgets (`bevy_ui_widgets`):
-  `text_field` + `TextFieldFrame` (or the ready `text_box`), `button`,
+  `text_field` + `TextFieldFrame` or `text_frame` (or the ready `text_box`), `button`,
   `icon_button` (`fixed_icon`), `slider`, `color_input` (`ColorInput`,
   sends `ValueChange<Color>`), `FocusRing`.
 

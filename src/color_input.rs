@@ -84,7 +84,6 @@ fn toggle(
     buttons: Query<&ChildOf, With<SwatchButton>>,
     inputs: Query<&ColorInput>,
     panels: Query<(Entity, &Panel)>,
-    assets: Res<AssetServer>,
     mut commands: Commands,
 ) {
     let Ok(input) = buttons.get(event.entity).map(ChildOf::parent) else {
@@ -124,8 +123,8 @@ fn toggle(
                     let value = values[index];
                     let (track, readout) = slider(
                         panel,
-                        text(&assets, Type::Small, name),
-                        text(&assets, Type::Mono, format!("{value:.0}")),
+                        text(Type::Small, name),
+                        text(Type::Mono, format!("{value:.0}")),
                         value,
                         0.0,
                         255.0,
@@ -133,7 +132,11 @@ fn toggle(
                     panel
                         .commands()
                         .entity(track)
-                        .insert(Channel { input, index, readout })
+                        .insert(Channel {
+                            input,
+                            index,
+                            readout,
+                        })
                         .observe(slider_self_update);
                 }
             });
@@ -200,16 +203,28 @@ mod tests {
     fn a_slider_change_updates_the_input_and_reports_the_colour() {
         let mut app = App::new();
         app.add_observer(channel_changed);
-        let input = app.world_mut().spawn(ColorInput(Color::srgb(0.0, 0.0, 0.0))).id();
+        let input = app
+            .world_mut()
+            .spawn(ColorInput(Color::srgb(0.0, 0.0, 0.0)))
+            .id();
         let readout = app.world_mut().spawn(Text::new("0")).id();
         let track = app
             .world_mut()
-            .spawn((Channel { input, index: 0, readout }, SliderValue(0.0)))
+            .spawn((
+                Channel {
+                    input,
+                    index: 0,
+                    readout,
+                },
+                SliderValue(0.0),
+            ))
             .id();
         #[derive(Resource, Default)]
         struct Seen(Option<Color>);
         app.init_resource::<Seen>();
-        app.add_observer(|c: On<ValueChange<Color>>, mut seen: ResMut<Seen>| seen.0 = Some(c.value));
+        app.add_observer(|c: On<ValueChange<Color>>, mut seen: ResMut<Seen>| {
+            seen.0 = Some(c.value)
+        });
         app.world_mut().trigger(ValueChange {
             source: track,
             value: 255.0_f32,
@@ -217,7 +232,10 @@ mod tests {
         });
         app.update();
         let expected = Color::srgb(1.0, 0.0, 0.0);
-        assert_eq!(app.world().get::<ColorInput>(input).map(|c| c.0), Some(expected));
+        assert_eq!(
+            app.world().get::<ColorInput>(input).map(|c| c.0),
+            Some(expected)
+        );
         assert_eq!(app.world().resource::<Seen>().0, Some(expected));
     }
 }

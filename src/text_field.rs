@@ -21,7 +21,18 @@ pub struct TextFieldFrame;
 /// The parts of an editable field: add `EditableText`, `TextFont`,
 /// `TextColor` and a `Node` beside it.
 pub fn text_field() -> impl Bundle {
-    (TextField, TextInput, TabIndex(0), TextCursorStyle::default())
+    (
+        TextField,
+        TextInput,
+        TabIndex(0),
+        TextCursorStyle::default(),
+    )
+}
+
+/// A field's frame: the [`TextFieldFrame`] marker, a [`crate::FocusRing`]
+/// and the FIELD fill. Add a `Node` (and border) for the app's shape.
+pub fn text_frame() -> impl Bundle {
+    (TextFieldFrame, crate::FocusRing, BackgroundColor(FIELD))
 }
 
 /// A ready text box: a [`TextFieldFrame`] (24 px tall, FIELD fill, focus
@@ -30,8 +41,7 @@ pub fn text_field() -> impl Bundle {
 /// resize it.
 pub fn text_box<'a>(commands: &'a mut Commands) -> EntityCommands<'a> {
     let mut frame = commands.spawn((
-        TextFieldFrame,
-        crate::FocusRing,
+        text_frame(),
         Node {
             height: Val::Px(24.0),
             justify_content: JustifyContent::Center,
@@ -42,7 +52,6 @@ pub fn text_box<'a>(commands: &'a mut Commands) -> EntityCommands<'a> {
             column_gap: Val::Px(4.0),
             ..default()
         },
-        BackgroundColor(FIELD),
     ));
     frame.with_child((
         text_field(),
@@ -102,7 +111,8 @@ mod tests {
     #[test]
     fn pressing_the_frame_padding_focuses_the_editor() {
         let mut app = App::new();
-        app.init_resource::<InputFocus>().add_observer(focus_padding);
+        app.init_resource::<InputFocus>()
+            .add_observer(focus_padding);
         let window = app.world_mut().spawn_empty().id();
         let frame = app.world_mut().spawn(TextFieldFrame).id();
         let editor = app
@@ -122,10 +132,17 @@ mod tests {
         app.add_systems(Update, style_cursors);
         let input = app
             .world_mut()
-            .spawn((TextField, TextCursorStyle::default(), EditableText::default()))
+            .spawn((
+                TextField,
+                TextCursorStyle::default(),
+                EditableText::default(),
+            ))
             .id();
         app.update();
-        let style = app.world().get::<TextCursorStyle>(input).ok_or("no style")?;
+        let style = app
+            .world()
+            .get::<TextCursorStyle>(input)
+            .ok_or("no style")?;
         assert_eq!(style.color, ACCENT);
         let editor = app.world().get::<EditableText>(input).ok_or("no editor")?;
         assert!((editor.cursor_width - 0.12).abs() < 1e-5);

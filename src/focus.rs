@@ -63,8 +63,7 @@ mod tests {
     #[test]
     fn the_frame_around_the_focus_gets_a_ring() {
         let mut app = App::new();
-        app.init_resource::<InputFocus>()
-            .add_systems(Update, rings);
+        app.init_resource::<InputFocus>().add_systems(Update, rings);
         let frame = app.world_mut().spawn(FocusRing).id();
         let other = app.world_mut().spawn(FocusRing).id();
         let field = app.world_mut().spawn(ChildOf(frame)).id();

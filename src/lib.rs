@@ -26,9 +26,11 @@
 #![allow(dead_code)]
 
 mod color_input;
+mod focus;
 mod text_field;
 
 pub use color_input::{ColorInput, color_input};
+pub use focus::{FocusRing, ring};
 pub use text_field::{TextField, TextFieldFrame, text_field};
 use bevy::picking::hover::Hovered;
 
@@ -1307,4 +1309,5 @@ pub fn ds_plugin(app: &mut App) {
         .add_systems(Update, text_field::style_cursors)
         .add_systems(PostUpdate, (paint, paint_sliders));
     color_input::plugin(app);
+    focus::plugin(app);
 }

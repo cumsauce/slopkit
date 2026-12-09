@@ -1,0 +1,14 @@
+[package]
+name = "slopkit"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Shared Bevy UI components (tokens, text, icons, controls) on Bevy's headless widgets"
+
+[dependencies]
+bevy = { version = "=0.20.0", default-features = false, features = [
+    "std", "default_app", "picking", "ui_api", "ui_bevy_render", "bevy_ui_widgets", "png",
+] }
+
+[lints.clippy]
+unwrap_used = "deny"

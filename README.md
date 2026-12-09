@@ -10,7 +10,8 @@ the same look. It started as Modeler's `modeler_ui` crate.
 - **Pieces**: `Ui` kinds (tabs, rows, chips, buttons), `paint`, `section`,
   `badge`, `kbd`, `kv`, `divider`, `swatch`, `dot`.
 - **Controls** on Bevy's headless widgets (`bevy_ui_widgets`):
-  `text_field` + `TextFieldFrame`, `slider`, `color_input` (`ColorInput`,
+  `text_field` + `TextFieldFrame` (or the ready `text_box`), `button`,
+  `icon_button` (`fixed_icon`), `slider`, `color_input` (`ColorInput`,
   sends `ValueChange<Color>`), `FocusRing`.
 
 Nothing here depends on Feathers.

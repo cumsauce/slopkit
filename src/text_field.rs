@@ -8,7 +8,7 @@ use bevy::text::{EditableText, TextCursorStyle};
 use bevy::ui::InteractionDisabled;
 use bevy::ui_widgets::TextInput;
 
-use crate::{ACCENT, DIM};
+use crate::{ACCENT, DIM, FG, FIELD, Face, face};
 
 /// Editable text styled by the kit.
 #[derive(Component, Default, Clone, Copy)]
@@ -22,6 +22,45 @@ pub struct TextFieldFrame;
 /// `TextColor` and a `Node` beside it.
 pub fn text_field() -> impl Bundle {
     (TextField, TextInput, TabIndex(0), TextCursorStyle::default())
+}
+
+/// A ready text box: a [`TextFieldFrame`] (24 px tall, FIELD fill, focus
+/// ring) holding one editable [`text_field`] in 13 px Plex. Returns the
+/// frame; its only child is the editor. Insert a `Node` on the frame to
+/// resize it.
+pub fn text_box<'a>(commands: &'a mut Commands) -> EntityCommands<'a> {
+    let mut frame = commands.spawn((
+        TextFieldFrame,
+        crate::FocusRing,
+        Node {
+            height: Val::Px(24.0),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            padding: UiRect::horizontal(Val::Px(3.0)),
+            flex_grow: 1.0,
+            border_radius: BorderRadius::all(Val::Px(4.0)),
+            column_gap: Val::Px(4.0),
+            ..default()
+        },
+        BackgroundColor(FIELD),
+    ));
+    frame.with_child((
+        text_field(),
+        EditableText::default(),
+        Node {
+            flex_grow: 1.0,
+            ..default()
+        },
+        TextLayout::no_wrap(),
+        TextFont {
+            font: face(Face::Regular).into(),
+            font_size: bevy::text::FontSize::Px(13.0),
+            ..default()
+        },
+        TextColor(FG),
+        bevy::picking::cursor::EntityCursor::System(bevy::window::SystemCursorIcon::Text),
+    ));
+    frame
 }
 
 /// The padding belongs to the same field as its editable content. A press

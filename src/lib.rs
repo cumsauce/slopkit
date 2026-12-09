@@ -31,7 +31,7 @@ mod text_field;
 
 pub use color_input::{ColorInput, color_input};
 pub use focus::{FocusRing, ring};
-pub use text_field::{TextField, TextFieldFrame, text_field};
+pub use text_field::{TextField, TextFieldFrame, text_box, text_field};
 use bevy::picking::hover::Hovered;
 
 use bevy::{
@@ -241,6 +241,11 @@ const PLEX: [Handle<Font>; 4] = [
     bevy::asset::uuid_handle!("5c8a3f52-7e0b-4d3c-9f21-6a1d2b7e4c03"),
     bevy::asset::uuid_handle!("5c8a3f52-7e0b-4d3c-9f21-6a1d2b7e4c04"),
 ];
+
+/// The handle for a face, without an asset server.
+pub fn face(face: Face) -> Handle<Font> {
+    PLEX[face as usize].clone()
+}
 
 /// The handle for a face. (`assets` is unused; kept so callers need not
 /// change.)
@@ -693,6 +698,27 @@ fn coverage(prims: &[Prim], p: (f32, f32), half_stroke: f32, aa: f32) -> f32 {
 #[derive(Resource, Default)]
 pub struct Icons(std::collections::HashMap<Icon, Handle<Image>>);
 
+/// Icons with fixed image handles, for code with no [`Icons`] at hand.
+const FIXED: [(Icon, Handle<Image>); 3] = [
+    (Icon::X, bevy::asset::uuid_handle!("5c8a3f52-7e0b-4d3c-9f21-6a1d2b7e4d01")),
+    (Icon::Chevron, bevy::asset::uuid_handle!("5c8a3f52-7e0b-4d3c-9f21-6a1d2b7e4d02")),
+    (Icon::ChevronRight, bevy::asset::uuid_handle!("5c8a3f52-7e0b-4d3c-9f21-6a1d2b7e4d03")),
+];
+
+/// The image of `X`, `Chevron` or `ChevronRight` by a fixed handle (any
+/// other icon goes through [`Icons::get`]).
+pub fn fixed_icon(icon: Icon) -> Option<Handle<Image>> {
+    FIXED.iter().find(|(i, _)| *i == icon).map(|(_, h)| h.clone())
+}
+
+fn load_fixed_icons(mut images: ResMut<Assets<Image>>, mut icons: ResMut<Icons>) {
+    for (icon, handle) in FIXED {
+        let image = lucide_icon(icon).unwrap_or_else(|| draw_icon(icon, 48));
+        let _ = images.insert(&handle, image);
+        icons.0.insert(icon, handle);
+    }
+}
+
 impl Icons {
     pub fn get(&mut self, images: &mut Assets<Image>, icon: Icon) -> Handle<Image> {
         self.0
@@ -888,6 +914,43 @@ pub fn piece(kind: Kind) -> impl Bundle {
         BackgroundColor(Color::NONE),
         BorderColor::all(Color::NONE),
         Pickable::default(),
+    )
+}
+
+/// A [`piece`] that is also a headless `Button` (it sends `Activate`), with
+/// a text label in the kind's ink.
+pub fn button(kind: Kind, label: impl Into<String>) -> impl Bundle {
+    (
+        piece(kind),
+        bevy::ui_widgets::Button,
+        children![(
+            Text::new(label),
+            TextFont {
+                font: face(Face::Regular).into(),
+                font_size: bevy::text::FontSize::Px(13.0),
+                ..default()
+            },
+            Ink::Main,
+            Pickable::IGNORE,
+        )],
+    )
+}
+
+/// An [`Kind::IconButton`] `Button` showing a fixed icon ([`fixed_icon`]).
+pub fn icon_button(icon: Icon, size: f32) -> impl Bundle {
+    (
+        piece(Kind::IconButton),
+        bevy::ui_widgets::Button,
+        children![(
+            ImageNode::new(fixed_icon(icon).unwrap_or_default()).with_color(DIM),
+            Node {
+                width: Val::Px(size),
+                height: Val::Px(size),
+                ..default()
+            },
+            Ink::Icon,
+            Pickable::IGNORE,
+        )],
     )
 }
 
@@ -1304,7 +1367,10 @@ pub fn ds_plugin(app: &mut App) {
         .add_observer(text_field::focus_padding)
         .add_systems(
             PreStartup,
-            load_plex.run_if(resource_exists::<Assets<Font>>),
+            (
+                load_plex.run_if(resource_exists::<Assets<Font>>),
+                load_fixed_icons.run_if(resource_exists::<Assets<Image>>),
+            ),
         )
         .add_systems(Update, text_field::style_cursors)
         .add_systems(PostUpdate, (paint, paint_sliders));

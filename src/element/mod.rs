@@ -222,6 +222,7 @@ pub fn gallery() -> Element {
                 action: "road".into(),
                 on: true,
                 menu: true,
+                ..Default::default()
             })
             .child(Element::of(props::Popover {
                 title: Some("Road".into()),

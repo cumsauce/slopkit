@@ -30,9 +30,30 @@ pub fn text_field() -> impl Bundle {
 }
 
 /// A field's frame: the [`TextFieldFrame`] marker, a [`crate::FocusRing`]
-/// and the FIELD fill. Add a `Node` (and border) for the app's shape.
+/// and the FIELD fill, lighter under the pointer ([`hover_frames`]). Add a
+/// `Node` (and border) for the app's shape.
 pub fn text_frame() -> impl Bundle {
-    (TextFieldFrame, crate::FocusRing, BackgroundColor(FIELD))
+    (
+        TextFieldFrame,
+        crate::FocusRing,
+        BackgroundColor(FIELD),
+        bevy::picking::hover::Hovered::default(),
+    )
+}
+
+/// A field's fill under the pointer.
+pub const FIELD_HOVER: Color = crate::tokens::hex(0x4b4f5a);
+
+/// Lights a field's frame while the pointer is over it.
+pub fn hover_frames(
+    mut frames: Query<
+        (&bevy::picking::hover::Hovered, &mut BackgroundColor),
+        (With<TextFieldFrame>, Changed<bevy::picking::hover::Hovered>),
+    >,
+) {
+    for (hovered, mut fill) in &mut frames {
+        fill.0 = if hovered.0 { FIELD_HOVER } else { FIELD };
+    }
 }
 
 /// A ready text box: a [`TextFieldFrame`] (24 px tall, FIELD fill, focus

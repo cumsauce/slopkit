@@ -67,7 +67,10 @@ impl Plugin for SlopkitPlugin {
                     load_fixed_icons.run_if(resource_exists::<Assets<Image>>),
                 ),
             )
-            .add_systems(Update, text_field::style_cursors)
+            .add_systems(
+                Update,
+                (text_field::style_cursors, text_field::hover_frames),
+            )
             .add_systems(PostUpdate, (paint, paint_sliders));
         app.init_resource::<element::Widgets>()
             .init_resource::<element::ImageIcons>()

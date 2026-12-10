@@ -104,7 +104,7 @@ pub struct Button {
 kind!(Button, "button");
 
 /// A tool button: an icon, named on hover, lit when `on`. Its children, if
-/// any, are its flyout, shown to its right.
+/// any, are its flyout, shown to its right (or under it, with `below`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Tool {
     /// A kit icon name ([`crate::Icon::named`]) or an image the host named
@@ -117,6 +117,9 @@ pub struct Tool {
     /// Marks a tool that opens a flyout (a small corner triangle).
     #[serde(default)]
     pub menu: bool,
+    /// Its flyout opens under it rather than to its right: a tool in a row.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub below: bool,
 }
 kind!(Tool, "tool");
 

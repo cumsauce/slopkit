@@ -381,14 +381,19 @@ impl Widget for ToolWidget {
                     .id(),
             );
         }
-        // The flyout: the tool's children, to its right.
+        // The flyout: the tool's children, to its right or under it.
+        let (left, top) = if p.below {
+            (Val::Px(0.0), Val::Px(38.0))
+        } else {
+            (Val::Px(42.0), Val::Px(0.0))
+        };
         let slot = cx
             .commands
             .spawn((
                 Node {
                     position_type: PositionType::Absolute,
-                    left: Val::Px(42.0),
-                    top: Val::Px(0.0),
+                    left,
+                    top,
                     ..default()
                 },
                 GlobalZIndex(10),

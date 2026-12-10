@@ -66,13 +66,25 @@ pub enum ButtonVariant {
     Menu,
 }
 
-/// A button that sends its `action`.
+/// A button that sends its `action`. With `menu`, it opens its children
+/// (menu buttons, usually) below it instead, and a choice among them closes
+/// the menu.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Button {
+    #[serde(default)]
     pub label: String,
+    #[serde(default)]
     pub action: String,
     #[serde(default)]
     pub variant: ButtonVariant,
+    /// A kit icon name ([`crate::Icon::named`]); with no label, an icon button.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// Drawn pressed: a mode or a panel that is open.
+    #[serde(default)]
+    pub on: bool,
+    #[serde(default)]
+    pub menu: bool,
 }
 kind!(Button, "button");
 
@@ -144,15 +156,52 @@ pub struct Toggle {
 }
 kind!(Toggle, "toggle");
 
-/// A labelled choice among `options`; a click moves to the next one.
+/// A labelled choice among `options`, picked from a list under it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Choice {
     pub label: String,
     pub bind: String,
     pub value: String,
     pub options: Vec<String>,
+    /// What each option shows, in the same order; the options themselves
+    /// where missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labels: Option<Vec<String>>,
 }
 kind!(Choice, "choice");
+
+/// A labelled slider. Dragging sends each value as a preview, and the last
+/// one, when let go, as the change.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Slider {
+    pub label: String,
+    pub bind: String,
+    pub value: f64,
+    pub min: f64,
+    pub max: f64,
+    /// The step values snap to; 1 if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<f64>,
+    /// What the value reads as ("Noon", "45°"); the number if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub readout: Option<String>,
+}
+kind!(Slider, "slider");
+
+/// A labelled colour: a swatch that opens red, green and blue sliders.
+/// Values are sRGB, 0 to 1. Dragging previews; letting go changes.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Color {
+    pub label: String,
+    pub bind: String,
+    pub value: [f32; 3],
+}
+kind!(Color, "color");
+
+/// A horizontal rule between groups.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Divider {}
+kind!(Divider, "divider");
 
 /// A muted line of explanation.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]

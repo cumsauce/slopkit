@@ -5,10 +5,13 @@ use bevy::ui_widgets::Button as Pressable;
 use serde_json::Value;
 
 use super::props::{self, ButtonVariant};
-use super::render::{Cx, OnAction, OnEdit, OnPress, Parts, Tip, Widget, Widgets, show_number};
+use super::render::{
+    Cx, Dropdown, DropdownList, OnAction, OnColor, OnEdit, OnPress, OnSlide, Parts, Tip, Widget,
+    Widgets, show_number,
+};
 use crate::{
-    DIM, FG, Face, GAP, Icon, Ink, Kind, OVERLAY, OVERLAY_RADIUS, PANEL, RADIUS, Type, Ui, button,
-    font_at, overlay_shadow, piece, text_box_parts, text_in, text_wrap_in,
+    DIM, FG, FIELD, Face, GAP, Icon, Ink, Kind, OVERLAY, OVERLAY_RADIUS, PANEL, RADIUS, RAISE,
+    Type, Ui, button, font_at, overlay_shadow, piece, text_box_parts, text_in, text_wrap_in,
 };
 
 pub(crate) fn register(widgets: &mut Widgets) {
@@ -22,6 +25,9 @@ pub(crate) fn register(widgets: &mut Widgets) {
     widgets.register::<TextWidget>();
     widgets.register::<ToggleWidget>();
     widgets.register::<ChoiceWidget>();
+    widgets.register::<SliderWidget>();
+    widgets.register::<ColorWidget>();
+    widgets.register::<DividerWidget>();
     widgets.register::<NoteWidget>();
     widgets.register::<HintWidget>();
 }
@@ -260,37 +266,118 @@ struct ButtonWidget;
 impl Widget for ButtonWidget {
     type Props = props::Button;
     fn spawn(p: &props::Button, cx: &mut Cx) -> Parts {
+        let icon_only = p.label.is_empty() && p.icon.is_some();
         let kind = match p.variant {
+            _ if icon_only => Kind::IconButton,
             ButtonVariant::Button => Kind::Button,
             ButtonVariant::Primary => Kind::Primary,
             ButtonVariant::Menu => Kind::Row,
         };
-        let action = OnAction {
-            root: cx.root,
-            action: p.action.clone(),
-        };
         let node = cx
             .commands
-            .spawn((button(kind, p.label.clone()), action))
+            .spawn(button(kind, p.label.clone()))
+            .insert(Ui::new(kind).on(p.on))
             .id();
-        if p.variant != ButtonVariant::Menu {
-            cx.commands
-                .entity(node)
-                .entry::<Node>()
-                .and_modify(|mut n| n.justify_content = JustifyContent::Center);
-        } else {
+        if let Some(name) = &p.icon {
+            let image = cx.icon_named(name);
+            let icon = cx
+                .commands
+                .spawn((
+                    ImageNode::new(image),
+                    Node {
+                        width: Val::Px(16.0),
+                        height: Val::Px(16.0),
+                        ..default()
+                    },
+                    Ink::Icon,
+                    Pickable::IGNORE,
+                ))
+                .id();
+            cx.commands.entity(node).insert_children(0, &[icon]);
+            if icon_only {
+                cx.commands.entity(node).insert(Tip(p.label.clone()));
+            }
+        }
+        if p.variant == ButtonVariant::Menu {
             cx.commands.entity(node).insert(Node {
                 flex_direction: FlexDirection::Row,
                 justify_content: JustifyContent::FlexStart,
                 align_items: AlignItems::Center,
+                column_gap: Val::Px(GAP),
                 min_height: Val::Px(28.0),
                 padding: UiRect::horizontal(Val::Px(8.0)),
                 border_radius: BorderRadius::all(Val::Px(RADIUS)),
                 ..default()
             });
+        } else if !icon_only {
+            cx.commands
+                .entity(node)
+                .entry::<Node>()
+                .and_modify(|mut n| n.justify_content = JustifyContent::Center);
         }
-        Parts::leaf(node)
+        if !p.menu {
+            cx.commands.entity(node).insert(OnAction {
+                root: cx.root,
+                action: p.action.clone(),
+            });
+            return Parts::leaf(node);
+        }
+        // A menu: the children, in a list under the button.
+        let list = dropdown_list(cx, 0.0);
+        cx.commands.entity(node).insert(Dropdown { popup: list });
+        let anchor = cx
+            .commands
+            .spawn(column(0.0))
+            .add_children(&[node, list])
+            .id();
+        Parts {
+            extra: vec![node],
+            ..Parts::container(anchor, list)
+        }
     }
+
+    fn update(p: &props::Button, old: &props::Button, parts: &Parts, cx: &mut Cx) -> bool {
+        // Pressing in or out is the common change.
+        if (props::Button {
+            on: p.on,
+            ..old.clone()
+        }) != *p
+            || p.menu
+        {
+            return false;
+        }
+        let on = p.on;
+        cx.commands
+            .entity(parts.node)
+            .entry::<Ui>()
+            .and_modify(move |mut ui| ui.on = on);
+        true
+    }
+}
+
+/// A list that opens under its anchor (closed at first), above the rest.
+fn dropdown_list(cx: &mut Cx, min_width: f32) -> Entity {
+    cx.commands
+        .spawn((
+            DropdownList,
+            Node {
+                display: Display::None,
+                position_type: PositionType::Absolute,
+                top: Val::Percent(100.0),
+                left: Val::Px(0.0),
+                margin: UiRect::top(Val::Px(4.0)),
+                min_width: Val::Px(min_width.max(156.0)),
+                padding: UiRect::all(Val::Px(4.0)),
+                border: UiRect::all(Val::Px(1.0)),
+                border_radius: BorderRadius::all(Val::Px(6.0)),
+                ..column(0.0)
+            },
+            BackgroundColor(RAISE),
+            BorderColor::all(FIELD),
+            overlay_shadow(),
+            GlobalZIndex(20),
+        ))
+        .id()
 }
 
 struct ToolWidget;
@@ -489,21 +576,213 @@ struct ChoiceWidget;
 impl Widget for ChoiceWidget {
     type Props = props::Choice;
     fn spawn(p: &props::Choice, cx: &mut Cx) -> Parts {
-        let at = p.options.iter().position(|o| *o == p.value);
-        let next = match at {
-            Some(i) => p.options.get((i + 1) % p.options.len().max(1)),
-            None => p.options.first(),
-        }
-        .cloned()
-        .unwrap_or_default();
-        let press = OnPress {
-            root: cx.root,
-            bind: p.bind.clone(),
-            value: Value::String(next),
+        let label_of = |i: usize| {
+            p.labels
+                .as_ref()
+                .and_then(|l| l.get(i))
+                .unwrap_or(&p.options[i])
+                .clone()
         };
-        let b = value_button(cx, format!("{}  ▾", p.value), false, press);
-        let node = field_row(cx, &p.label, b);
-        Parts::leaf(node)
+        let shown = p
+            .options
+            .iter()
+            .position(|o| *o == p.value)
+            .map_or_else(|| p.value.clone(), label_of);
+        let list = dropdown_list(cx, 96.0);
+        let check = cx.icon(Icon::Check);
+        for (i, option) in p.options.iter().enumerate() {
+            let entry = cx
+                .commands
+                .spawn((
+                    button(Kind::Row, label_of(i)),
+                    OnPress {
+                        root: cx.root,
+                        bind: p.bind.clone(),
+                        value: Value::String(option.clone()),
+                    },
+                ))
+                .id();
+            if *option == p.value {
+                let mark = cx
+                    .commands
+                    .spawn((
+                        ImageNode::new(check.clone()),
+                        Node {
+                            width: Val::Px(14.0),
+                            height: Val::Px(14.0),
+                            margin: UiRect::left(Val::Auto),
+                            ..default()
+                        },
+                        Ink::Icon,
+                        Pickable::IGNORE,
+                    ))
+                    .id();
+                cx.commands.entity(entry).add_child(mark);
+            }
+            cx.commands.entity(list).add_child(entry);
+        }
+        let chevron = cx.icon(Icon::Chevron);
+        let arrow = cx
+            .commands
+            .spawn((
+                ImageNode::new(chevron),
+                Node {
+                    width: Val::Px(12.0),
+                    height: Val::Px(12.0),
+                    margin: UiRect::left(Val::Auto),
+                    ..default()
+                },
+                Ink::Icon,
+                Pickable::IGNORE,
+            ))
+            .id();
+        let b = cx
+            .commands
+            .spawn((button(Kind::Button, shown), Dropdown { popup: list }))
+            .add_child(arrow)
+            .insert(Node {
+                min_width: Val::Px(96.0),
+                height: Val::Px(24.0),
+                padding: UiRect::horizontal(Val::Px(8.0)),
+                align_items: AlignItems::Center,
+                border_radius: BorderRadius::all(Val::Px(4.0)),
+                flex_shrink: 0.0,
+                ..default()
+            })
+            .id();
+        let anchor = cx
+            .commands
+            .spawn(Node::default())
+            .add_children(&[b, list])
+            .id();
+        Parts::leaf(field_row(cx, &p.label, anchor))
+    }
+}
+
+struct SliderWidget;
+impl Widget for SliderWidget {
+    type Props = props::Slider;
+    fn spawn(p: &props::Slider, cx: &mut Cx) -> Parts {
+        let shown = p.readout.clone().unwrap_or_else(|| show_number(p.value));
+        let mut ids = (Entity::PLACEHOLDER, Entity::PLACEHOLDER);
+        let node = cx.commands.spawn(column(0.0)).id();
+        cx.commands.entity(node).with_children(|parent| {
+            ids = crate::slider(
+                parent,
+                text_in(Type::Meta, &p.label, FG),
+                text_in(Type::Meta, shown, DIM),
+                p.value as f32,
+                p.min as f32,
+                p.max as f32,
+            );
+        });
+        let (track, readout) = ids;
+        let step = p.step.unwrap_or(1.0);
+        cx.commands.entity(track).insert((
+            bevy::ui_widgets::SliderStep(step as f32),
+            OnSlide {
+                root: cx.root,
+                bind: p.bind.clone(),
+                step,
+                readout,
+                numeric: p.readout.is_none(),
+            },
+        ));
+        Parts {
+            extra: vec![track, readout],
+            ..Parts::leaf(node)
+        }
+    }
+
+    fn update(p: &props::Slider, old: &props::Slider, parts: &Parts, cx: &mut Cx) -> bool {
+        // A drag moves the value and its readout: kept in place, so the
+        // drag goes on.
+        if (props::Slider {
+            value: p.value,
+            readout: p.readout.clone(),
+            ..old.clone()
+        }) != *p
+            || p.readout.is_some() != old.readout.is_some()
+        {
+            return false;
+        }
+        let [track, readout] = [parts.extra[0], parts.extra[1]];
+        let value = p.value as f32;
+        cx.commands
+            .entity(track)
+            .insert(bevy::ui_widgets::SliderValue(value));
+        let shown = p.readout.clone().unwrap_or_else(|| show_number(p.value));
+        cx.commands
+            .entity(readout)
+            .entry::<Text>()
+            .and_modify(move |mut t| {
+                if t.0 != shown {
+                    t.0 = shown;
+                }
+            });
+        true
+    }
+}
+
+struct ColorWidget;
+impl Widget for ColorWidget {
+    type Props = props::Color;
+    fn spawn(p: &props::Color, cx: &mut Cx) -> Parts {
+        let [r, g, b] = p.value;
+        let input = cx
+            .commands
+            .spawn((
+                crate::color_input(Color::srgb(r, g, b)),
+                OnColor {
+                    root: cx.root,
+                    bind: p.bind.clone(),
+                },
+            ))
+            .id();
+        cx.commands
+            .entity(input)
+            .entry::<Node>()
+            .and_modify(|mut n| {
+                // As wide as the other fields' boxes.
+                n.width = Val::Px(96.0);
+                n.flex_grow = 0.0;
+                n.flex_shrink = 0.0;
+            });
+        let node = field_row(cx, &p.label, input);
+        Parts {
+            extra: vec![input],
+            ..Parts::leaf(node)
+        }
+    }
+
+    fn update(p: &props::Color, old: &props::Color, parts: &Parts, cx: &mut Cx) -> bool {
+        // A new colour is set in place, so open sliders stay open.
+        if (props::Color {
+            value: p.value,
+            ..old.clone()
+        }) != *p
+        {
+            return false;
+        }
+        let [r, g, b] = p.value;
+        let color = Color::srgb(r, g, b);
+        cx.commands
+            .entity(parts.extra[0])
+            .entry::<crate::ColorInput>()
+            .and_modify(move |mut c| {
+                if c.0 != color {
+                    c.0 = color;
+                }
+            });
+        true
+    }
+}
+
+struct DividerWidget;
+impl Widget for DividerWidget {
+    type Props = props::Divider;
+    fn spawn(_: &props::Divider, cx: &mut Cx) -> Parts {
+        Parts::leaf(cx.commands.spawn(crate::divider(false)).id())
     }
 }
 

@@ -11,6 +11,8 @@ fn app() -> App {
     app.init_resource::<InputFocus>()
         .add_message::<ElementEvent>()
         .add_observer(on_activate)
+        .add_observer(slid)
+        .add_observer(colored)
         .add_systems(Update, (edits, draw).chain());
     register_builtin(&mut app);
     app
@@ -268,6 +270,7 @@ fn buttons_send_actions_and_toggles_send_values() {
                 label: "Run".into(),
                 action: "run".into(),
                 variant: ButtonVariant::Primary,
+                ..default()
             }),
             Element::of(props::Toggle {
                 label: "Sidewalks".into(),
@@ -388,4 +391,175 @@ fn a_tools_children_are_its_flyout() {
         .map(|r| r.parts.extra[0])
         .expect("a button");
     assert_eq!(world.get::<Tip>(button), Some(&Tip("Town".into())));
+}
+
+#[test]
+fn a_choice_opens_its_options_and_a_pick_sends_it_and_closes() {
+    let mut app = app();
+    let root = app
+        .world_mut()
+        .spawn(ElementRoot(Element::of(props::Choice {
+            label: "Rendering".into(),
+            bind: "rendering".into(),
+            value: "lookup".into(),
+            options: vec!["lookup".into(), "raymarched".into()],
+            labels: Some(vec!["Lookup".into(), "Ray marched".into()]),
+        })))
+        .id();
+    app.update();
+    let world = app.world_mut();
+    let (opener, list) = world
+        .query::<(Entity, &Dropdown)>()
+        .iter(world)
+        .map(|(e, d)| (e, d.popup))
+        .next()
+        .expect("a dropdown");
+    let shown = |world: &mut World| world.get::<Node>(list).map(|n| n.display);
+    assert_eq!(shown(world), Some(Display::None));
+    world.trigger(Activate { entity: opener });
+    assert_eq!(shown(world), Some(Display::Flex));
+    let options: Vec<(Entity, serde_json::Value)> = world
+        .query::<(Entity, &OnPress)>()
+        .iter(world)
+        .map(|(e, p)| (e, p.value.clone()))
+        .collect();
+    assert_eq!(options.len(), 2);
+    let marched = options
+        .iter()
+        .find(|(_, v)| v == "raymarched")
+        .expect("an option")
+        .0;
+    world.trigger(Activate { entity: marched });
+    assert_eq!(shown(world), Some(Display::None));
+    assert_eq!(
+        events(&mut app),
+        vec![ElementEvent::Change {
+            root,
+            bind: "rendering".into(),
+            value: json!("raymarched"),
+        }]
+    );
+}
+
+#[test]
+fn a_menu_button_opens_its_children() {
+    let mut app = app();
+    app.world_mut().spawn(ElementRoot(
+        Element::of(props::Button {
+            label: "Add atmosphere".into(),
+            menu: true,
+            ..default()
+        })
+        .child(Element::of(props::Button {
+            label: "Mars".into(),
+            action: "mars".into(),
+            variant: ButtonVariant::Menu,
+            ..default()
+        })),
+    ));
+    app.update();
+    let world = app.world_mut();
+    let list = world
+        .query::<&Dropdown>()
+        .iter(world)
+        .map(|d| d.popup)
+        .next()
+        .expect("a dropdown");
+    let entries: Vec<Entity> = world
+        .query::<(Entity, &OnAction)>()
+        .iter(world)
+        .map(|(e, _)| e)
+        .collect();
+    assert_eq!(entries.len(), 1, "the menu button itself sends nothing");
+    let parent = world.get::<ChildOf>(entries[0]).map(ChildOf::parent);
+    assert_eq!(parent, Some(list), "its children are in the list");
+}
+
+#[test]
+fn sliders_and_colors_preview_while_dragged_and_change_when_let_go() {
+    use bevy::ui_widgets::ValueChange;
+    let mut app = app();
+    let root = app
+        .world_mut()
+        .spawn(ElementRoot(popover(vec![
+            Element::of(props::Slider {
+                label: "Rotation".into(),
+                bind: "sun.rotation".into(),
+                value: 0.0,
+                min: -180.0,
+                max: 180.0,
+                step: Some(5.0),
+                readout: None,
+            }),
+            Element::of(props::Color {
+                label: "Clear".into(),
+                bind: "clear".into(),
+                value: [0.0, 0.0, 0.0],
+            }),
+        ])))
+        .id();
+    app.update();
+    let world = app.world_mut();
+    let (track, readout) = world
+        .query::<(Entity, &OnSlide)>()
+        .iter(world)
+        .map(|(e, s)| (e, s.readout))
+        .next()
+        .expect("a slider");
+    let color = world
+        .query::<(Entity, &OnColor)>()
+        .iter(world)
+        .map(|(e, _)| e)
+        .next()
+        .expect("a color");
+    world.trigger(ValueChange {
+        source: track,
+        value: 42.0_f32,
+        is_final: false,
+    });
+    world.trigger(ValueChange {
+        source: track,
+        value: 42.0_f32,
+        is_final: true,
+    });
+    world.trigger(ValueChange {
+        source: color,
+        value: Color::srgb(1.0, 0.0, 0.0),
+        is_final: true,
+    });
+    world.flush();
+    assert_eq!(
+        world.get::<Text>(readout).map(|t| t.0.clone()),
+        Some("40".into()),
+        "snapped to the step, shown as the number"
+    );
+    assert_eq!(
+        events(&mut app),
+        vec![
+            ElementEvent::Preview {
+                root,
+                bind: "sun.rotation".into(),
+                value: json!(40.0),
+            },
+            ElementEvent::Change {
+                root,
+                bind: "sun.rotation".into(),
+                value: json!(40.0),
+            },
+            ElementEvent::Change {
+                root,
+                bind: "clear".into(),
+                value: json!([1.0, 0.0, 0.0]),
+            },
+        ]
+    );
+}
+
+#[test]
+fn numbers_read_as_typed() {
+    assert_eq!(show_number(0.1_f32 as f64), "0.1");
+    assert_eq!(show_number(13.3_f32 as f64), "13.3");
+    assert_eq!(show_number(0.028_f32 as f64), "0.028");
+    assert_eq!(show_number(6360.0), "6360");
+    assert_eq!(show_number(-0.5), "-0.5");
 }

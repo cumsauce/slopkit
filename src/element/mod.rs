@@ -28,7 +28,7 @@ pub use props::{ButtonVariant, Commit, Props};
 pub use render::*;
 
 /// Registers the kit's own kinds (popover, section, row, strip, button,
-/// tool, number, text, toggle, choice, note, hint).
+/// tool, number, text, toggle, choice, slider, color, divider, note, hint).
 pub(crate) fn register_builtin(app: &mut bevy::prelude::App) {
     let mut widgets = app.world_mut().get_resource_or_init::<Widgets>();
     widgets::register(&mut widgets);
@@ -123,6 +123,7 @@ pub fn gallery() -> Element {
             label: "Avenue".into(),
             action: "avenue".into(),
             variant: ButtonVariant::Menu,
+            ..Default::default()
         }),
         Element::of(props::Number {
             label: "Spacing (m)".into(),
@@ -149,6 +150,21 @@ pub fn gallery() -> Element {
             bind: "style".into(),
             value: "grid".into(),
             options: vec!["grid".into(), "organic".into()],
+            labels: None,
+        }),
+        Element::of(props::Slider {
+            label: "Rotation".into(),
+            bind: "rotation".into(),
+            value: 30.0,
+            min: -180.0,
+            max: 180.0,
+            step: None,
+            readout: Some("+30° from noon".into()),
+        }),
+        Element::of(props::Color {
+            label: "Color".into(),
+            bind: "color".into(),
+            value: [0.3, 0.5, 0.9],
         }),
         Element::of(props::Section {
             title: "Lots".into(),
@@ -176,6 +192,7 @@ pub fn gallery() -> Element {
                 ..Default::default()
             }),
         ]),
+        Element::of(props::Divider {}),
         Element::of(props::Hint {
             text: "Click, or drag from start to end".into(),
         }),
@@ -183,6 +200,7 @@ pub fn gallery() -> Element {
             label: "Run".into(),
             action: "run".into(),
             variant: ButtonVariant::Primary,
+            ..Default::default()
         }),
     ])
 }

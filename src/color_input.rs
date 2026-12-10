@@ -70,7 +70,31 @@ struct SwatchButton;
 pub(crate) fn plugin(app: &mut App) {
     app.add_observer(toggle)
         .add_observer(channel_changed)
+        .add_systems(Update, close_outside)
         .add_systems(PostUpdate, repaint);
+}
+
+/// Escape, or a press outside an open panel and its swatch, closes it.
+fn close_outside(
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    mouse: Option<Res<ButtonInput<MouseButton>>>,
+    hovered: Option<Res<bevy::picking::hover::HoverMap>>,
+    parents: Query<&ChildOf>,
+    panels: Query<(Entity, &Panel)>,
+    mut commands: Commands,
+) {
+    let escape = keys.is_some_and(|k| k.just_pressed(KeyCode::Escape));
+    let pressed = mouse.is_some_and(|m| m.get_just_pressed().next().is_some());
+    if (!escape && !pressed) || panels.is_empty() {
+        return;
+    }
+    let under = crate::element::pressed_on(hovered.as_deref(), &parents);
+    for (panel, owner) in &panels {
+        // The input holds both the swatch and the panel.
+        if escape || !under.contains(&owner.0) {
+            commands.entity(panel).despawn();
+        }
+    }
 }
 
 fn channels(color: Color) -> [f32; 3] {
@@ -103,8 +127,10 @@ fn toggle(
                 Panel(input),
                 Node {
                     position_type: PositionType::Absolute,
+                    // Under the swatch from its left edge, so it never opens
+                    // past the left of a panel.
                     top: Val::Percent(100.0),
-                    right: Val::Px(0.0),
+                    left: Val::Px(0.0),
                     margin: UiRect::top(Val::Px(4.0)),
                     width: Val::Px(200.0),
                     padding: UiRect::all(Val::Px(10.0)),

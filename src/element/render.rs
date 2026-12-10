@@ -23,14 +23,30 @@ pub enum ElementEvent {
         bind: String,
         value: Value,
     },
+    /// A slider or colour is being dragged: a value to show, not yet to
+    /// keep. A `Change` follows when it is let go.
+    Preview {
+        root: Entity,
+        bind: String,
+        value: Value,
+    },
 }
 
 /// A described UI drawn under this entity, which should hold nothing else.
 /// Replace it to redraw: an equal tree draws nothing, and a changed one
 /// touches only the elements that changed.
 #[derive(Component, Clone, Debug, Default, PartialEq)]
-#[require(Node)]
+#[require(Node = root_node())]
 pub struct ElementRoot(pub Element);
+
+/// A root stacks its tree and stretches it to its own width, so a section
+/// fills the panel it is put in.
+fn root_node() -> Node {
+    Node {
+        flex_direction: FlexDirection::Column,
+        ..default()
+    }
+}
 
 /// The tree last drawn under a root.
 #[derive(Component)]
@@ -374,12 +390,44 @@ pub struct OnEdit {
     pub commit: Commit,
 }
 
+/// A button that opens or closes a list under it (`popup`).
+#[derive(Component, Clone, Debug)]
+pub struct Dropdown {
+    pub popup: Entity,
+}
+
+/// The list a [`Dropdown`] opens.
+#[derive(Component, Clone, Debug)]
+pub struct DropdownList;
+
 pub(crate) fn on_activate(
     event: On<Activate>,
     actions: Query<&OnAction>,
     presses: Query<&OnPress>,
+    dropdowns: Query<&Dropdown>,
+    lists: Query<(), With<DropdownList>>,
+    parents: Query<&ChildOf>,
+    mut nodes: Query<&mut Node, With<DropdownList>>,
     mut out: MessageWriter<ElementEvent>,
 ) {
+    if let Ok(dropdown) = dropdowns.get(event.entity) {
+        if let Ok(mut node) = nodes.get_mut(dropdown.popup) {
+            node.display = match node.display {
+                Display::None => Display::Flex,
+                _ => Display::None,
+            };
+        }
+        return;
+    }
+    // A choice in an open list closes it.
+    if actions.contains(event.entity) || presses.contains(event.entity) {
+        let list = parents
+            .iter_ancestors(event.entity)
+            .find(|e| lists.contains(*e));
+        if let Some(mut node) = list.and_then(|l| nodes.get_mut(l).ok()) {
+            node.display = Display::None;
+        }
+    }
     if let Ok(a) = actions.get(event.entity) {
         out.write(ElementEvent::Action {
             root: a.root,
@@ -481,8 +529,132 @@ pub fn parse_number(typed: &str, min: Option<f64>, max: Option<f64>) -> Option<V
 /// A number as a field shows it.
 pub fn show_number(v: f64) -> String {
     if v.fract() == 0.0 && v.abs() < 9e15 {
-        format!("{}", v as i64)
-    } else {
-        format!("{v}")
+        return format!("{}", v as i64);
     }
+    // Six significant digits: a value kept as an f32 (0.1) reads as typed,
+    // not as 0.10000000149.
+    let digits = (5 - v.abs().log10().floor() as i32).clamp(0, 12) as usize;
+    let text = format!("{v:.digits$}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    text.to_owned()
+}
+
+/// Escape, or a press anywhere but on an open list or its button, closes
+/// the list; so opening one closes the others.
+pub(crate) fn close_dropdowns(
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    mouse: Option<Res<ButtonInput<MouseButton>>>,
+    hovered: Option<Res<bevy::picking::hover::HoverMap>>,
+    parents: Query<&ChildOf>,
+    openers: Query<(Entity, &Dropdown)>,
+    mut lists: Query<(Entity, &mut Node), With<DropdownList>>,
+) {
+    let escape = keys.is_some_and(|k| k.just_pressed(KeyCode::Escape));
+    let pressed = mouse.is_some_and(|m| m.get_just_pressed().next().is_some());
+    if !escape && !pressed {
+        return;
+    }
+    let under = pressed_on(hovered.as_deref(), &parents);
+    for (list, mut node) in &mut lists {
+        if node.display == Display::None {
+            continue;
+        }
+        let opener = openers
+            .iter()
+            .find(|(_, d)| d.popup == list)
+            .map(|(e, _)| e);
+        let inside = under.contains(&list) || opener.is_some_and(|o| under.contains(&o));
+        if escape || !inside {
+            node.display = Display::None;
+        }
+    }
+}
+
+/// Every entity under the pointer, with its ancestors.
+pub(crate) fn pressed_on(
+    hovered: Option<&bevy::picking::hover::HoverMap>,
+    parents: &Query<&ChildOf>,
+) -> std::collections::HashSet<Entity> {
+    let mut under = std::collections::HashSet::new();
+    for hits in hovered.into_iter().flat_map(|h| h.values()) {
+        for hit in hits.keys() {
+            under.insert(*hit);
+            under.extend(parents.iter_ancestors(*hit));
+        }
+    }
+    under
+}
+
+/// A slider that sends its value to `bind`.
+#[derive(Component, Clone, Debug)]
+pub struct OnSlide {
+    pub root: Entity,
+    pub bind: String,
+    pub step: f64,
+    /// Its readout, which shows the number until the host says otherwise.
+    pub readout: Entity,
+    pub numeric: bool,
+}
+
+pub(crate) fn slid(
+    change: On<bevy::ui_widgets::ValueChange<f32>>,
+    sliders: Query<&OnSlide>,
+    mut texts: Query<&mut Text>,
+    mut commands: Commands,
+    mut out: MessageWriter<ElementEvent>,
+) {
+    let Ok(slide) = sliders.get(change.source) else {
+        return;
+    };
+    let step = if slide.step > 0.0 { slide.step } else { 1.0 };
+    let value = (f64::from(change.value) / step).round() * step;
+    commands
+        .entity(change.source)
+        .insert(bevy::ui_widgets::SliderValue(value as f32));
+    if slide.numeric
+        && let Ok(mut text) = texts.get_mut(slide.readout)
+    {
+        text.0 = show_number(value);
+    }
+    let (root, bind, value) = (slide.root, slide.bind.clone(), Value::from(value));
+    out.write(if change.is_final {
+        ElementEvent::Change { root, bind, value }
+    } else {
+        ElementEvent::Preview { root, bind, value }
+    });
+}
+
+/// A colour field that sends its value to `bind`.
+#[derive(Component, Clone, Debug)]
+pub struct OnColor {
+    pub root: Entity,
+    pub bind: String,
+}
+
+pub(crate) fn colored(
+    change: On<bevy::ui_widgets::ValueChange<Color>>,
+    fields: Query<&OnColor>,
+    mut commands: Commands,
+    mut out: MessageWriter<ElementEvent>,
+) {
+    let Ok(field) = fields.get(change.source) else {
+        return;
+    };
+    // Colours here are opaque; the alpha slider has no meaning.
+    let color = change.value.with_alpha(1.0);
+    commands
+        .entity(change.source)
+        .insert(crate::ColorInput(color));
+    let c = color.to_srgba();
+    let value = Value::from(
+        [c.red, c.green, c.blue]
+            .map(|v| (f64::from(v.clamp(0.0, 1.0)) * 1000.0).round() / 1000.0)
+            .to_vec(),
+    );
+    let (root, bind) = (field.root, field.bind.clone());
+    out.write(if change.is_final {
+        ElementEvent::Change { root, bind, value }
+    } else {
+        ElementEvent::Preview { root, bind, value }
+    });
 }

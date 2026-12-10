@@ -15,33 +15,35 @@ use super::Element;
 
 const MODULE: &str = r#"
 local ui = {}
+-- The values at a table's number keys, in order: holes (`cond and x or nil`)
+-- are skipped.
+local function listed(t)
+  local at = {}
+  for k in pairs(t) do
+    if type(k) == "number" then table.insert(at, k) end
+  end
+  table.sort(at)
+  return at
+end
+-- A child: `nil` and `false` are none, and a list counts as its items (at any
+-- depth), so loops and helpers can build them.
+local function add(children, v)
+  if not v then return end
+  if type(v) == "table" and v.type == nil then
+    for _, k in ipairs(listed(v)) do add(children, v[k]) end
+  else
+    table.insert(children, v)
+  end
+end
 local function make(kind)
   return function(t)
     local out = { type = kind }
-    local at = {}
+    local children = {}
     for k, v in pairs(t or {}) do
-      if type(k) == "number" then
-        -- `cond and ui.x{} or nil` leaves a hole, and `cond and ui.x{}` a
-        -- false: both are no child.
-        if v then table.insert(at, k) end
-      else
-        out[k] = v
-      end
+      if type(k) ~= "number" then out[k] = v end
     end
-    if #at > 0 then
-      table.sort(at)
-      local children = {}
-      for _, k in ipairs(at) do
-        local v = t[k]
-        -- A list of children counts as its children, so loops can build them.
-        if type(v) == "table" and v.type == nil then
-          for _, c in ipairs(v) do table.insert(children, c) end
-        else
-          table.insert(children, v)
-        end
-      end
-      out.children = children
-    end
+    for _, k in ipairs(listed(t or {})) do add(children, t[k]) end
+    if #children > 0 then out.children = children end
     return out
   end
 end
@@ -60,16 +62,29 @@ pub fn module(lua: &Lua) -> mlua::Result<Table> {
 /// What a Luau function returned, as elements: one element, a list of
 /// them, or nothing (`nil`).
 pub fn elements(lua: &Lua, value: Value) -> Result<Vec<Element>, String> {
-    let one = matches!(&value, Value::Table(t) if t.contains_key("type").unwrap_or(false));
+    let mut out = Vec::new();
+    gather(lua, value, &mut out)?;
+    Ok(out)
+}
+
+/// An element, or a list of them (nested lists spread, as children do;
+/// `nil` and `false` skipped).
+fn gather(lua: &Lua, value: Value, out: &mut Vec<Element>) -> Result<(), String> {
     match value {
-        Value::Nil => Ok(Vec::new()),
-        value if one => lua
-            .from_value::<Element>(value)
-            .map(|e| vec![e])
-            .map_err(|e| e.to_string()),
-        value => lua
-            .from_value::<Vec<Element>>(value)
-            .map_err(|e| e.to_string()),
+        Value::Nil | Value::Boolean(false) => Ok(()),
+        Value::Table(t) if !t.contains_key("type").unwrap_or(false) => {
+            for item in t.sequence_values::<Value>() {
+                gather(lua, item.map_err(|e| e.to_string())?, out)?;
+            }
+            Ok(())
+        }
+        value => {
+            out.push(
+                lua.from_value::<Element>(value)
+                    .map_err(|e| e.to_string())?,
+            );
+            Ok(())
+        }
     }
 }
 

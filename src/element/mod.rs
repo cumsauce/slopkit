@@ -240,7 +240,7 @@ pub fn gallery() -> Element {
             value: vec![1.0, 0.0, -2.5],
             ..Default::default()
         }),
-        Element::of(props::Divider {}),
+        Element::of(props::Divider::default()),
         Element::of(props::Hint {
             text: "Click, or drag from start to end".into(),
         }),

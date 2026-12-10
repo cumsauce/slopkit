@@ -20,6 +20,8 @@ impl Widget for ButtonWidget {
     fn spawn(p: &props::Button, cx: &mut Cx) -> Parts {
         let icon_only = p.label.is_empty() && p.icon.is_some();
         let kind = match p.variant {
+            // A chip keeps its look with only an icon in it.
+            ButtonVariant::Chip => Kind::ViewportChip,
             _ if icon_only => Kind::IconButton,
             ButtonVariant::Button => Kind::Button,
             ButtonVariant::Primary => Kind::Primary,

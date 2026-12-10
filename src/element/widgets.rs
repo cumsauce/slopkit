@@ -806,8 +806,8 @@ impl Widget for VectorWidget {
 struct DividerWidget;
 impl Widget for DividerWidget {
     type Props = props::Divider;
-    fn spawn(_: &props::Divider, cx: &mut Cx) -> Parts {
-        Parts::leaf(cx.commands.spawn(crate::divider(false)).id())
+    fn spawn(p: &props::Divider, cx: &mut Cx) -> Parts {
+        Parts::leaf(cx.commands.spawn(crate::divider(p.vertical)).id())
     }
 }
 

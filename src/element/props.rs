@@ -66,6 +66,8 @@ pub enum ButtonVariant {
     Menu,
     /// A tab of a tab bar; `on` marks the open tab.
     Tab,
+    /// A compact chip over a viewport (a shading or view switch).
+    Chip,
 }
 
 /// A button that sends its `action`. With `menu`, it opens its children
@@ -231,9 +233,13 @@ pub struct Vector {
 }
 kind!(Vector, "vector");
 
-/// A horizontal rule between groups.
+/// A rule between groups: horizontal, or with `vertical` a line between
+/// the items of a row.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
-pub struct Divider {}
+pub struct Divider {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub vertical: bool,
+}
 kind!(Divider, "divider");
 
 /// A muted line of explanation.

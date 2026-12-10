@@ -31,9 +31,11 @@ pub(crate) fn register(widgets: &mut Widgets) {
     widgets.register::<VectorWidget>();
     widgets.register::<NoteWidget>();
     widgets.register::<HintWidget>();
+    super::lists::register(widgets);
+    super::dialog::register(widgets);
 }
 
-fn column(gap: f32) -> Node {
+pub(super) fn column(gap: f32) -> Node {
     Node {
         flex_direction: FlexDirection::Column,
         row_gap: Val::Px(gap),
@@ -357,7 +359,7 @@ impl Widget for ButtonWidget {
 }
 
 /// A list that opens under its anchor (closed at first), above the rest.
-fn dropdown_list(cx: &mut Cx, min_width: f32) -> Entity {
+pub(super) fn dropdown_list(cx: &mut Cx, min_width: f32) -> Entity {
     cx.commands
         .spawn((
             DropdownList,

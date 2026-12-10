@@ -75,11 +75,26 @@ impl Plugin for SlopkitPlugin {
             .add_observer(element::on_activate)
             .add_observer(element::slid)
             .add_observer(element::colored)
+            .add_observer(element::drag_over)
+            .add_observer(element::drag_off)
+            .add_observer(element::dropped)
             .add_systems(
                 Update,
-                (element::edits, element::commits, element::close_dropdowns),
+                (
+                    element::edits,
+                    element::commits,
+                    element::escape_dialogs.before(element::close_dropdowns),
+                    element::close_dropdowns,
+                    element::scroll_areas,
+                ),
             )
-            .add_systems(PostUpdate, element::draw.before(paint));
+            .add_systems(
+                PostUpdate,
+                (
+                    element::draw.before(paint),
+                    element::show_empty.after(element::draw),
+                ),
+            );
         element::register_builtin(app);
         color_input::plugin(app);
         focus::plugin(app);

@@ -239,3 +239,194 @@ pub struct Hint {
     pub text: String,
 }
 kind!(Hint, "hint");
+
+/// How strongly a label reads.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LabelTone {
+    /// Main text.
+    Fg,
+    /// Secondary text.
+    #[default]
+    Dim,
+    /// Tertiary text: counts, hints.
+    Faint,
+    /// A problem.
+    Bad,
+    /// The accent colour.
+    Accent,
+}
+
+/// How large a label is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LabelSize {
+    /// 11 px.
+    Small,
+    /// 12 px.
+    #[default]
+    Body,
+    /// 16 px semibold.
+    Title,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// Plain text.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Label {
+    pub text: String,
+    #[serde(default)]
+    pub tone: LabelTone,
+    #[serde(default)]
+    pub size: LabelSize,
+    /// Wraps at its container's width (default); else one clipped line.
+    #[serde(default = "yes")]
+    pub wrap: bool,
+}
+kind!(Label, "label");
+
+impl Default for Label {
+    fn default() -> Self {
+        Label {
+            text: String::new(),
+            tone: LabelTone::default(),
+            size: LabelSize::default(),
+            wrap: true,
+        }
+    }
+}
+
+/// Empty space that grows to fill a row, pushing what follows to its end.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Spacer {}
+kind!(Spacer, "spacer");
+
+/// A bordered, scrolling box of rows (`item`s, its children), with an add
+/// and a remove button under it when `add` is given.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct List {
+    /// Shown when there are no rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty: Option<String>,
+    /// The rows scroll past this height (px); none grows with them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_height: Option<f64>,
+    /// The action of the + button in a bar under the rows; no bar if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub add: Option<String>,
+    /// The action of the − button beside +; drawn disabled if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remove: Option<String>,
+    /// Rows dragged onto the space around the rows drop here: this names
+    /// the target in the `Drop` event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drop: Option<String>,
+}
+kind!(List, "list");
+
+/// One selectable row of a list or tree. Set `key` for its identity.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Item {
+    pub label: String,
+    /// Sent when the row is clicked.
+    #[serde(default)]
+    pub action: String,
+    #[serde(default)]
+    pub selected: bool,
+    /// Faint text at the right end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<String>,
+    /// A kit icon name ([`crate::Icon::named`]) or an image the host named
+    /// in [`crate::element::ImageIcons`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// The indent level, 12 px each.
+    #[serde(default)]
+    pub depth: f64,
+    /// A fold arrow: open (pointing down) when true, closed when false, no
+    /// arrow when missing. Rows in a tree without one are indented by its
+    /// width, so icons line up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fold: Option<bool>,
+    /// Sent when the fold arrow is clicked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fold_action: Option<String>,
+    /// A checkbox before the label, ticked when true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<bool>,
+    /// Sent when the checkbox is clicked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check_action: Option<String>,
+    /// A small icon button at the right end (a visibility eye, say).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_icon: Option<String>,
+    /// Sent when the end button is clicked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_action: Option<String>,
+    /// The end button's name, shown on hover.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_label: Option<String>,
+    /// The label drawn faint (a hidden object, say).
+    #[serde(default)]
+    pub faint: bool,
+    /// A thin line in the left margin tying a member to its folder.
+    #[serde(default)]
+    pub guide: bool,
+    /// The row can be dragged; this is its payload in the `Drop` event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drag: Option<String>,
+    /// Rows dragged onto this one drop here: this names the target in the
+    /// `Drop` event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drop: Option<String>,
+}
+kind!(Item, "item");
+
+/// A button of a dialog: what it says and the action it sends.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DialogAction {
+    pub label: String,
+    pub action: String,
+}
+
+/// A page of a dialog, listed down its left side.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DialogPage {
+    pub label: String,
+    pub action: String,
+    /// The open page.
+    #[serde(default)]
+    pub on: bool,
+}
+
+/// A question that takes the place of a dialog's title row until answered.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DialogAsk {
+    pub text: String,
+    pub cancel: DialogAction,
+    /// Drawn as a dangerous choice.
+    pub confirm: DialogAction,
+}
+
+/// A modal card centred over a dim backdrop; its children are its body.
+/// Clicking the backdrop, the × or pressing Escape sends `close`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Dialog {
+    pub title: String,
+    pub close: String,
+    /// Page buttons down the left; none leaves the body the whole width.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<DialogPage>,
+    /// The main button, bottom right.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub primary: Option<DialogAction>,
+    /// Buttons bottom left; more than one go in a "More" menu.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secondary: Vec<DialogAction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ask: Option<DialogAsk>,
+}
+kind!(Dialog, "dialog");

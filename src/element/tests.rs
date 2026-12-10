@@ -13,6 +13,9 @@ fn app() -> App {
         .add_observer(on_activate)
         .add_observer(slid)
         .add_observer(colored)
+        .add_observer(drag_over)
+        .add_observer(drag_off)
+        .add_observer(dropped)
         .add_systems(Update, (edits, draw).chain());
     register_builtin(&mut app);
     app
@@ -98,7 +101,7 @@ fn every_builtin_kind_draws_and_has_a_schema() {
     let schemas = widgets.schemas();
     for kind in [
         "popover", "section", "row", "strip", "button", "tool", "number", "text", "toggle",
-        "choice", "note", "hint",
+        "choice", "note", "hint", "label", "spacer", "list", "item", "dialog",
     ] {
         assert!(schemas.contains_key(kind), "no schema for {kind}");
     }
@@ -609,4 +612,291 @@ fn a_vector_box_sends_its_own_value_through_the_factor() {
     };
     assert_eq!((*r, bind.as_str()), (root, "rotation.1"));
     assert!((value.as_f64().unwrap_or_default() - std::f64::consts::PI).abs() < 1e-9);
+}
+
+fn item(key: &str, drag: Option<&str>, drop: Option<&str>) -> Element {
+    Element::of(props::Item {
+        label: key.into(),
+        action: format!("select:{key}"),
+        drag: drag.map(Into::into),
+        drop: drop.map(Into::into),
+        ..default()
+    })
+    .key(key)
+}
+
+/// The entity holding the [`OnAction`] that sends `action`.
+fn sender(app: &mut App, action: &str) -> Entity {
+    let world = app.world_mut();
+    world
+        .query::<(Entity, &OnAction)>()
+        .iter(world)
+        .find(|(_, a)| a.action == action)
+        .map(|(e, _)| e)
+        .unwrap_or_else(|| panic!("nothing sends {action}"))
+}
+
+#[test]
+fn a_label_wraps_and_reads_dim_unless_told() {
+    let element: Element =
+        serde_json::from_value(json!({"type": "label", "text": "Hello"})).expect("parses");
+    let p: props::Label = element.props().expect("typed props");
+    assert!(p.wrap);
+    assert_eq!(p.tone, props::LabelTone::Dim);
+    assert_eq!(p.size, props::LabelSize::Body);
+    assert_eq!(
+        p,
+        props::Label {
+            text: "Hello".into(),
+            ..default()
+        }
+    );
+}
+
+#[test]
+fn an_item_depth_from_luau_may_be_a_whole_float() {
+    // Luau numbers arrive as floats.
+    let element: Element = serde_json::from_value(
+        json!({"type": "item", "label": "Terrace", "action": "a", "depth": 2.0}),
+    )
+    .expect("parses");
+    let p: props::Item = element.props().expect("typed props");
+    assert_eq!(p.depth, 2.0);
+}
+
+#[test]
+fn an_item_sends_its_row_fold_check_and_end_actions() {
+    let mut app = app();
+    let root = app
+        .world_mut()
+        .spawn(ElementRoot(Element::of(props::List::default()).child(
+            Element::of(props::Item {
+                label: "Terrace".into(),
+                action: "select".into(),
+                fold: Some(false),
+                fold_action: Some("fold".into()),
+                check: Some(true),
+                check_action: Some("check".into()),
+                end_icon: Some("eye".into()),
+                end_action: Some("hide".into()),
+                end_label: Some("Hide Terrace".into()),
+                ..default()
+            }),
+        )))
+        .id();
+    app.update();
+    for action in ["select", "fold", "check", "hide"] {
+        let entity = sender(&mut app, action);
+        app.world_mut().trigger(Activate { entity });
+    }
+    let sent: Vec<String> = events(&mut app)
+        .into_iter()
+        .map(|e| match e {
+            ElementEvent::Action { root: r, action } if r == root => action,
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(sent, ["select", "fold", "check", "hide"]);
+}
+
+#[test]
+fn selecting_an_item_keeps_its_row() {
+    let mut app = app();
+    let list = |selected: bool| {
+        Element::of(props::List::default()).child(Element::of(props::Item {
+            label: "Terrace".into(),
+            action: "select".into(),
+            selected,
+            ..default()
+        }))
+    };
+    let root = app.world_mut().spawn(ElementRoot(list(false))).id();
+    app.update();
+    let before = drawn(&mut app);
+    app.world_mut()
+        .entity_mut(root)
+        .insert(ElementRoot(list(true)));
+    app.update();
+    assert_eq!(drawn(&mut app), before);
+    let row = before["item/action:select"];
+    assert_eq!(app.world().get::<crate::Ui>(row).map(|u| u.on), Some(true));
+}
+
+#[test]
+fn a_list_shows_its_empty_line_only_without_rows() {
+    let mut app = app();
+    app.add_systems(Update, show_empty.after(draw));
+    let list = |rows: Vec<Element>| {
+        Element::of(props::List {
+            empty: Some("No plugins".into()),
+            add: Some("add".into()),
+            ..default()
+        })
+        .children(rows)
+    };
+    let root = app.world_mut().spawn(ElementRoot(list(vec![]))).id();
+    app.update();
+    let shown = |app: &mut App| {
+        let world = app.world_mut();
+        world
+            .query_filtered::<&Node, With<ListEmpty>>()
+            .iter(world)
+            .map(|n| n.display != Display::None)
+            .next()
+            .expect("an empty line")
+    };
+    assert!(shown(&mut app));
+    app.world_mut()
+        .entity_mut(root)
+        .insert(ElementRoot(list(vec![item("a", None, None)])));
+    app.update();
+    assert!(!shown(&mut app));
+    // The + sends; with no `remove`, − is drawn but sends nothing.
+    sender(&mut app, "add");
+    let world = app.world_mut();
+    let disabled = world
+        .query::<&crate::Ui>()
+        .iter(world)
+        .filter(|u| u.disabled)
+        .count();
+    assert_eq!(disabled, 1);
+}
+
+#[test]
+fn dropping_a_row_names_its_payload_and_the_target() {
+    use bevy::camera::NormalizedRenderTarget;
+    use bevy::picking::backend::HitData;
+    use bevy::picking::events::{Pointer, PointerDragDrop};
+    use bevy::picking::pointer::{Location, PointerButton, PointerId};
+
+    let mut app = app();
+    let root = app
+        .world_mut()
+        .spawn(ElementRoot(
+            Element::of(props::List {
+                drop: Some("group:".into()),
+                ..default()
+            })
+            .children([
+                item("a", Some("a"), Some("group:x")),
+                item("b", Some("b"), None),
+            ]),
+        ))
+        .id();
+    app.update();
+    let rows: std::collections::HashMap<String, Entity> = {
+        let world = app.world_mut();
+        world
+            .query::<(Entity, &DragPayload)>()
+            .iter(world)
+            .map(|(e, p)| (p.0.clone(), e))
+            .collect()
+    };
+    let drop = |app: &mut App, dropped: Entity, on: Entity| {
+        let camera = app.world_mut().spawn_empty().id();
+        let location = Location {
+            target: NormalizedRenderTarget::None {
+                width: 100,
+                height: 100,
+            },
+            position: Vec2::ZERO,
+        };
+        app.world_mut().trigger(PointerDragDrop {
+            entity: on,
+            pointer: Pointer::new(PointerId::Mouse, location),
+            button: PointerButton::Primary,
+            dropped,
+            hit: HitData::new(camera, 0.0, None, None),
+        });
+    };
+    // Onto a row without `drop`: the list around it takes it.
+    drop(&mut app, rows["a"], rows["b"]);
+    // Onto a row with `drop`: that row takes it, not the list too.
+    drop(&mut app, rows["b"], rows["a"]);
+    // Onto itself: nothing.
+    drop(&mut app, rows["a"], rows["a"]);
+    assert_eq!(
+        events(&mut app),
+        vec![
+            ElementEvent::Drop {
+                root,
+                drag: "a".into(),
+                drop: "group:".into()
+            },
+            ElementEvent::Drop {
+                root,
+                drag: "b".into(),
+                drop: "group:x".into()
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_dialog_sends_close_from_its_backdrop_and_escape() {
+    let mut app = app();
+    app.init_resource::<ButtonInput<KeyCode>>()
+        .add_systems(Update, escape_dialogs);
+    let root = app
+        .world_mut()
+        .spawn(ElementRoot(
+            Element::of(props::Dialog {
+                title: "Settings".into(),
+                close: "close".into(),
+                primary: Some(props::DialogAction {
+                    label: "Done".into(),
+                    action: "done".into(),
+                }),
+                secondary: vec![
+                    props::DialogAction {
+                        label: "Export".into(),
+                        action: "export".into(),
+                    },
+                    props::DialogAction {
+                        label: "Reset".into(),
+                        action: "reset".into(),
+                    },
+                ],
+                ..default()
+            })
+            .child(number("a", 1.0)),
+        ))
+        .id();
+    app.update();
+    // Two secondaries go in a More menu.
+    let world = app.world_mut();
+    let list = world
+        .query::<&Dropdown>()
+        .iter(world)
+        .map(|d| d.popup)
+        .next()
+        .expect("a More menu");
+    let export = sender(&mut app, "export");
+    assert_eq!(
+        app.world().get::<ChildOf>(export).map(ChildOf::parent),
+        Some(list)
+    );
+    // The backdrop and the × both close.
+    let closers: Vec<Entity> = {
+        let world = app.world_mut();
+        world
+            .query::<(Entity, &OnAction)>()
+            .iter(world)
+            .filter(|(_, a)| a.action == "close")
+            .map(|(e, _)| e)
+            .collect()
+    };
+    assert_eq!(closers.len(), 2);
+    events(&mut app);
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::Escape);
+    app.update();
+    assert_eq!(
+        events(&mut app),
+        vec![ElementEvent::Action {
+            root,
+            action: "close".into()
+        }]
+    );
 }

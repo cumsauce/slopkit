@@ -18,17 +18,24 @@
 //!   `action`, else position, so a field keeps its focus and typed text when
 //!   other elements come and go.
 
+mod dialog;
+mod lists;
 #[cfg(feature = "lua")]
 pub mod lua;
 pub mod props;
 mod render;
 mod widgets;
 
-pub use props::{ButtonVariant, Commit, Props};
+pub use dialog::DialogClose;
+pub(crate) use dialog::escape_dialogs;
+pub use lists::{DragPayload, DropTarget, ListEmpty, Scrolls};
+pub(crate) use lists::{drag_off, drag_over, dropped, scroll_areas, show_empty};
+pub use props::{ButtonVariant, Commit, LabelSize, LabelTone, Props};
 pub use render::*;
 
 /// Registers the kit's own kinds (popover, section, row, strip, button,
-/// tool, number, text, toggle, choice, slider, color, vector, divider, note, hint).
+/// tool, number, text, toggle, choice, slider, color, vector, divider, note,
+/// hint, label, spacer, list, item, dialog).
 pub(crate) fn register_builtin(app: &mut bevy::prelude::App) {
     let mut widgets = app.world_mut().get_resource_or_init::<Widgets>();
     widgets::register(&mut widgets);
@@ -208,6 +215,98 @@ pub fn gallery() -> Element {
             variant: ButtonVariant::Primary,
             ..Default::default()
         }),
+        Element::of(props::Row {}).children([
+            Element::of(props::Label {
+                text: "Lots".into(),
+                tone: props::LabelTone::Fg,
+                size: props::LabelSize::Title,
+                wrap: false,
+            }),
+            Element::of(props::Spacer {}),
+            Element::of(props::Label {
+                text: "3 of 12".into(),
+                ..Default::default()
+            }),
+        ]),
+        Element::of(props::List {
+            empty: Some("No groups".into()),
+            max_height: Some(190.0),
+            add: Some("add".into()),
+            remove: None,
+            drop: Some("group:".into()),
+        })
+        .children([
+            Element::of(props::Item {
+                label: "Houses".into(),
+                action: "select_group:houses".into(),
+                icon: Some("folder_open".into()),
+                fold: Some(true),
+                fold_action: Some("fold:g:houses".into()),
+                drop: Some("group:houses".into()),
+                ..Default::default()
+            })
+            .key("g:houses"),
+            Element::of(props::Item {
+                label: "Terrace".into(),
+                action: "select:terrace".into(),
+                selected: true,
+                icon: Some("part".into()),
+                depth: 1.0,
+                guide: true,
+                end_icon: Some("eye".into()),
+                end_action: Some("visible:terrace".into()),
+                end_label: Some("Hide Terrace".into()),
+                drag: Some("terrace".into()),
+                drop: Some("group:houses".into()),
+                ..Default::default()
+            })
+            .key("e:terrace"),
+            Element::of(props::Item {
+                label: "Roads".into(),
+                action: "pick:roads".into(),
+                meta: Some("city".into()),
+                check: Some(true),
+                check_action: Some("use:roads".into()),
+                faint: true,
+                ..Default::default()
+            })
+            .key("roads"),
+        ]),
+        Element::of(props::Dialog {
+            title: "Settings".into(),
+            close: "close".into(),
+            pages: vec![
+                props::DialogPage {
+                    label: "Project".into(),
+                    action: "page:project".into(),
+                    on: true,
+                },
+                props::DialogPage {
+                    label: "Plugins".into(),
+                    action: "page:plugins".into(),
+                    on: false,
+                },
+            ],
+            primary: Some(props::DialogAction {
+                label: "Done".into(),
+                action: "close".into(),
+            }),
+            secondary: vec![
+                props::DialogAction {
+                    label: "Export".into(),
+                    action: "export".into(),
+                },
+                props::DialogAction {
+                    label: "Reset".into(),
+                    action: "reset".into(),
+                },
+            ],
+            ask: None,
+        })
+        .child(Element::of(props::Label {
+            text: "Settings of this map.".into(),
+            ..Default::default()
+        })),
     ])
 }
 

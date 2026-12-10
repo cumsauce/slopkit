@@ -30,6 +30,14 @@ pub enum ElementEvent {
         bind: String,
         value: Value,
     },
+    /// An `item` with `drag` was dropped on an element with `drop` (an
+    /// `item`, or a `list` for the space around its rows). `root` is the
+    /// target's root.
+    Drop {
+        root: Entity,
+        drag: String,
+        drop: String,
+    },
 }
 
 /// A described UI drawn under this entity, which should hold nothing else.

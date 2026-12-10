@@ -20,8 +20,6 @@ impl Widget for ButtonWidget {
     fn spawn(p: &props::Button, cx: &mut Cx) -> Parts {
         let icon_only = p.label.is_empty() && p.icon.is_some();
         let kind = match p.variant {
-            // A chip keeps its look with only an icon in it.
-            ButtonVariant::Chip => Kind::ViewportChip,
             _ if icon_only => Kind::IconButton,
             ButtonVariant::Button => Kind::Button,
             ButtonVariant::Primary => Kind::Primary,
@@ -95,11 +93,6 @@ impl Widget for ButtonWidget {
             });
             return Parts::leaf(node);
         }
-        // An icon that opens a menu says so with a chevron after it.
-        if p.icon.is_some() {
-            let chevron = chevron(cx);
-            cx.commands.entity(node).add_child(chevron);
-        }
         // A menu: the children, in a list under the button.
         let list = dropdown_list(cx, 0.0);
         cx.commands.entity(node).insert(Dropdown { popup: list });
@@ -131,24 +124,6 @@ impl Widget for ButtonWidget {
             .and_modify(move |mut ui| ui.on = on);
         true
     }
-}
-
-/// A menu's chevron, 12 px.
-fn chevron(cx: &mut Cx) -> Entity {
-    let image = cx.icon(Icon::Chevron);
-    cx.commands
-        .spawn((
-            ImageNode::new(image),
-            Node {
-                width: Val::Px(12.0),
-                height: Val::Px(12.0),
-                flex_shrink: 0.0,
-                ..default()
-            },
-            Ink::Icon,
-            Pickable::IGNORE,
-        ))
-        .id()
 }
 
 /// The check mark and the faint shortcut at a button's right end, as a

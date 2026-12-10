@@ -323,26 +323,34 @@ struct ToolWidget;
 impl Widget for ToolWidget {
     type Props = props::Tool;
     fn spawn(p: &props::Tool, cx: &mut Cx) -> Parts {
-        let image = cx.icon_named(&p.icon);
-        let icon = cx
-            .commands
-            .spawn((
-                ImageNode::new(image),
-                Node {
-                    width: Val::Px(16.0),
-                    height: Val::Px(16.0),
-                    ..default()
-                },
-                Ink::Icon,
-                Pickable::IGNORE,
-            ))
-            .id();
+        // Its icon, or with none its label as text.
+        let text = p.icon.is_empty();
+        let icon = if text {
+            let look = super::text::Look {
+                ink: Some(Ink::Main),
+                ..super::text::Look::new(crate::Face::Regular, 13.0, crate::FG)
+            };
+            super::text::key_text(cx, &p.label, look)
+        } else {
+            let image = cx.icon_named(&p.icon);
+            cx.commands
+                .spawn((
+                    ImageNode::new(image),
+                    Node {
+                        width: Val::Px(16.0),
+                        height: Val::Px(16.0),
+                        ..default()
+                    },
+                    Ink::Icon,
+                    Pickable::IGNORE,
+                ))
+                .id()
+        };
         let button = cx
             .commands
             .spawn((
                 piece(Kind::IconButton),
                 Pressable,
-                Tip(p.label.clone()),
                 OnAction {
                     root: cx.root,
                     action: p.action.clone(),
@@ -351,7 +359,9 @@ impl Widget for ToolWidget {
             .insert((
                 Ui::new(Kind::IconButton).on(p.on),
                 Node {
-                    width: Val::Px(32.0),
+                    width: if text { Val::Auto } else { Val::Px(32.0) },
+                    min_width: Val::Px(32.0),
+                    padding: UiRect::horizontal(Val::Px(if text { 12.0 } else { 0.0 })),
                     height: Val::Px(32.0),
                     justify_content: JustifyContent::Center,
                     align_items: AlignItems::Center,
@@ -361,6 +371,10 @@ impl Widget for ToolWidget {
             ))
             .add_child(icon)
             .id();
+        // Named on hover, unless it shows its name already.
+        if !text && !p.label.is_empty() {
+            cx.commands.entity(button).insert(Tip(p.label.clone()));
+        }
         let mut parts = vec![button];
         if p.menu {
             let corner = cx.icon(Icon::Corner);

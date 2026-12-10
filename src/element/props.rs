@@ -66,8 +66,6 @@ pub enum ButtonVariant {
     Menu,
     /// A tab of a tab bar; `on` marks the open tab.
     Tab,
-    /// A compact chip over a viewport (a shading or view switch).
-    Chip,
 }
 
 /// A button that sends its `action`. With `menu`, it opens its children
@@ -103,12 +101,14 @@ pub struct Button {
 }
 kind!(Button, "button");
 
-/// A tool button: an icon, named on hover, lit when `on`. Its children, if
-/// any, are its flyout, shown to its right (or under it, with `below`).
+/// A tool button: an icon, named on hover, lit when `on`, or with no icon
+/// its label as text (a mode). Its children, if any, are its flyout, shown
+/// to its right (or under it, with `below`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Tool {
     /// A kit icon name ([`crate::Icon::named`]) or an image the host named
-    /// in [`crate::element::ImageIcons`].
+    /// in [`crate::element::ImageIcons`]; empty shows the label instead.
+    #[serde(default)]
     pub icon: String,
     pub label: String,
     pub action: String,

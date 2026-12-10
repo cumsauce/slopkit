@@ -36,6 +36,15 @@ pub(crate) fn register(widgets: &mut Widgets) {
     super::people::register(widgets);
 }
 
+/// A row with `gap` between its children.
+pub(super) fn row(gap: f32) -> Node {
+    Node {
+        flex_direction: FlexDirection::Row,
+        column_gap: Val::Px(gap),
+        ..default()
+    }
+}
+
 pub(super) fn column(gap: f32) -> Node {
     Node {
         flex_direction: FlexDirection::Column,
@@ -246,7 +255,7 @@ impl Widget for StripWidget {
             .commands
             .spawn(Node {
                 align_items: AlignItems::Center,
-                ..column(2.0)
+                ..if p.vertical { column(2.0) } else { row(2.0) }
             })
             .id();
         let mut parts = Vec::new();
@@ -257,22 +266,35 @@ impl Widget for StripWidget {
                         Text::new(label.clone()),
                         font_at(Face::Regular, 9.0),
                         TextColor(DIM),
-                        TextLayout::justify(Justify::Center),
+                        if p.vertical {
+                            TextLayout::justify(Justify::Center)
+                        } else {
+                            TextLayout::default()
+                        },
+                        Node {
+                            margin: if p.vertical {
+                                UiRect::ZERO
+                            } else {
+                                UiRect::horizontal(Val::Px(4.0))
+                            },
+                            ..default()
+                        },
                     ))
                     .id(),
             );
         }
         parts.push(body);
-        // The tool column's panel.
+        // A row (or column) of tools on its own floating panel.
         let node = cx
             .commands
             .spawn((
                 Node {
                     align_items: AlignItems::Center,
+                    min_height: Val::Px(40.0),
                     min_width: Val::Px(40.0),
                     padding: UiRect::all(Val::Px(4.0)),
                     border_radius: BorderRadius::all(Val::Px(OVERLAY_RADIUS)),
-                    ..column(2.0)
+                    ..if p.vertical { column(2.0) } else { row(2.0) }
                 },
                 BackgroundColor(OVERLAY),
                 overlay_shadow(),
@@ -396,10 +418,11 @@ impl Widget for ToolWidget {
             );
         }
         // The flyout: the tool's children, to its right or under it.
-        let (left, top) = if p.below {
-            (Val::Px(0.0), Val::Px(38.0))
-        } else {
+        // The flyout: the tool's children, under it or to its right.
+        let (left, top) = if p.beside {
             (Val::Px(42.0), Val::Px(0.0))
+        } else {
+            (Val::Px(0.0), Val::Px(38.0))
         };
         let slot = cx
             .commands

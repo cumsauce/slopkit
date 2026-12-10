@@ -45,11 +45,15 @@ kind!(Section, "section");
 pub struct Row {}
 kind!(Row, "row");
 
-/// A named column of tools.
+/// A named row of tools on a floating panel, the label leading it; or a
+/// column, with `vertical`, the label over it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Strip {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// A column of tools rather than a row.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub vertical: bool,
 }
 kind!(Strip, "strip");
 
@@ -102,8 +106,8 @@ pub struct Button {
 kind!(Button, "button");
 
 /// A tool button: an icon, named on hover, lit when `on`, or with no icon
-/// its label as text (a mode). Its children, if any, are its flyout, shown
-/// to its right (or under it, with `below`).
+/// its label as text. Its children, if any, are its flyout, shown under it,
+/// or to its right with `beside` (a tool in a column).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Tool {
     /// A kit icon name ([`crate::Icon::named`]) or an image the host named
@@ -117,9 +121,9 @@ pub struct Tool {
     /// Marks a tool that opens a flyout (a small corner triangle).
     #[serde(default)]
     pub menu: bool,
-    /// Its flyout opens under it rather than to its right: a tool in a row.
+    /// Its flyout opens to its right rather than under it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub below: bool,
+    pub beside: bool,
 }
 kind!(Tool, "tool");
 

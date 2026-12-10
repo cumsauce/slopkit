@@ -9,6 +9,9 @@ description = "Shared Bevy UI components (tokens, text, icons, controls) on Bevy
 bevy = { version = "=0.20.0", default-features = false, features = [
     "std", "default_app", "picking", "ui_api", "ui_bevy_render", "bevy_ui_widgets", "png",
 ] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [lints.clippy]
 unwrap_used = "deny"

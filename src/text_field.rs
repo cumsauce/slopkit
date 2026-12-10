@@ -40,36 +40,47 @@ pub fn text_frame() -> impl Bundle {
 /// frame; its only child is the editor. Insert a `Node` on the frame to
 /// resize it.
 pub fn text_box<'a>(commands: &'a mut Commands) -> EntityCommands<'a> {
-    let mut frame = commands.spawn((
-        text_frame(),
-        Node {
-            height: Val::Px(24.0),
-            justify_content: JustifyContent::Center,
-            align_items: AlignItems::Center,
-            padding: UiRect::horizontal(Val::Px(3.0)),
-            flex_grow: 1.0,
-            border_radius: BorderRadius::all(Val::Px(4.0)),
-            column_gap: Val::Px(4.0),
-            ..default()
-        },
-    ));
-    frame.with_child((
-        text_field(),
-        EditableText::default(),
-        Node {
-            flex_grow: 1.0,
-            ..default()
-        },
-        TextLayout::no_wrap(),
-        TextFont {
-            font: face(Face::Regular).into(),
-            font_size: bevy::text::FontSize::Px(13.0),
-            ..default()
-        },
-        TextColor(FG),
-        bevy::picking::cursor::EntityCursor::System(bevy::window::SystemCursorIcon::Text),
-    ));
-    frame
+    let (frame, _) = text_box_parts(commands, "");
+    commands.entity(frame)
+}
+
+/// A [`text_box`] holding `text`, as its frame and its editor.
+pub fn text_box_parts(commands: &mut Commands, text: impl Into<String>) -> (Entity, Entity) {
+    let editor = commands
+        .spawn((
+            text_field(),
+            EditableText::new(text.into()),
+            Node {
+                flex_grow: 1.0,
+                ..default()
+            },
+            TextLayout::no_wrap(),
+            TextFont {
+                font: face(Face::Regular).into(),
+                font_size: bevy::text::FontSize::Px(13.0),
+                ..default()
+            },
+            TextColor(FG),
+            bevy::picking::cursor::EntityCursor::System(bevy::window::SystemCursorIcon::Text),
+        ))
+        .id();
+    let frame = commands
+        .spawn((
+            text_frame(),
+            Node {
+                height: Val::Px(24.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                padding: UiRect::horizontal(Val::Px(3.0)),
+                flex_grow: 1.0,
+                border_radius: BorderRadius::all(Val::Px(4.0)),
+                column_gap: Val::Px(4.0),
+                ..default()
+            },
+        ))
+        .add_child(editor)
+        .id();
+    (frame, editor)
 }
 
 /// The padding belongs to the same field as its editable content. A press

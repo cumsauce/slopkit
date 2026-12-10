@@ -62,6 +62,70 @@ pub enum Icon {
     Corner,
 }
 
+impl Icon {
+    /// Every icon, in declaration order.
+    pub const ALL: [Icon; 45] = [
+        Icon::Grid,
+        Icon::Chevron,
+        Icon::ChevronRight,
+        Icon::Cube,
+        Icon::House,
+        Icon::Pin,
+        Icon::Mount,
+        Icon::Zone,
+        Icon::Route,
+        Icon::Block,
+        Icon::Part,
+        Icon::Eye,
+        Icon::Hide,
+        Icon::Bone,
+        Icon::Play,
+        Icon::Pause,
+        Icon::X,
+        Icon::View,
+        Icon::Light,
+        Icon::Swatch,
+        Icon::Search,
+        Icon::Comment,
+        Icon::Layers,
+        Icon::Plus,
+        Icon::FolderOpen,
+        Icon::Cylinder,
+        Icon::Magnet,
+        Icon::Vertex,
+        Icon::Edge,
+        Icon::Face,
+        Icon::Pencil,
+        Icon::Check,
+        Icon::Diamond,
+        Icon::Command,
+        Icon::Shift,
+        Icon::Move,
+        Icon::CirclePlus,
+        Icon::Contrast,
+        Icon::Wedge,
+        Icon::Sphere,
+        Icon::Cone,
+        Icon::Sun,
+        Icon::Square,
+        Icon::CircleDot,
+        Icon::Corner,
+    ];
+
+    /// The icon named `name` ("house", "chevron_right"), case and `_` / `-`
+    /// ignored, for icons given by name in descriptions.
+    pub fn named(name: &str) -> Option<Icon> {
+        let wanted: String = name
+            .chars()
+            .filter(|c| *c != '_' && *c != '-')
+            .flat_map(char::to_lowercase)
+            .collect();
+        Icon::ALL
+            .into_iter()
+            .find(|icon| format!("{icon:?}").to_lowercase() == wanted)
+    }
+}
+
 /// Stroke primitives in the 16-unit icon box.
 pub(crate) enum Prim {
     Line(&'static [(f32, f32)]),

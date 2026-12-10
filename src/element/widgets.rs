@@ -1,0 +1,512 @@
+//! The kit's own kinds, drawn with its pieces and tokens. Sizes follow the
+//! shared design (`design/` `.plugin-flyout`, `.plugin-field`, ...).
+use bevy::prelude::*;
+use bevy::ui_widgets::Button as Pressable;
+use serde_json::Value;
+
+use super::props::{self, ButtonVariant};
+use super::render::{Cx, OnAction, OnEdit, OnPress, Parts, Widget, Widgets, show_number};
+use crate::{
+    DIM, FG, Face, GAP, Icon, Ink, Kind, PANEL, RADIUS, Type, Ui, button, font_at, overlay_shadow,
+    piece, text_box_parts, text_in, text_wrap_in,
+};
+
+pub(crate) fn register(widgets: &mut Widgets) {
+    widgets.register::<PopoverWidget>();
+    widgets.register::<SectionWidget>();
+    widgets.register::<RowWidget>();
+    widgets.register::<StripWidget>();
+    widgets.register::<ButtonWidget>();
+    widgets.register::<ToolWidget>();
+    widgets.register::<NumberWidget>();
+    widgets.register::<TextWidget>();
+    widgets.register::<ToggleWidget>();
+    widgets.register::<ChoiceWidget>();
+    widgets.register::<NoteWidget>();
+    widgets.register::<HintWidget>();
+}
+
+fn column(gap: f32) -> Node {
+    Node {
+        flex_direction: FlexDirection::Column,
+        row_gap: Val::Px(gap),
+        ..default()
+    }
+}
+
+/// A label on the left and a control on the right, as `.plugin-field`.
+fn field_row(cx: &mut Cx, label: &str, control: Entity) -> Entity {
+    let label = cx
+        .commands
+        .spawn((text_in(Type::Meta, label, DIM), Node::default()))
+        .id();
+    cx.commands
+        .spawn(Node {
+            flex_direction: FlexDirection::Row,
+            justify_content: JustifyContent::SpaceBetween,
+            align_items: AlignItems::Center,
+            column_gap: Val::Px(GAP),
+            ..default()
+        })
+        .add_children(&[label, control])
+        .id()
+}
+
+/// The 96 px box of a field: its frame and editor.
+fn field_box(cx: &mut Cx, value: String, edit: impl FnOnce(Entity) -> OnEdit) -> [Entity; 2] {
+    let (frame, editor) = text_box_parts(cx.commands, value);
+    cx.commands.entity(frame).insert((
+        Node {
+            width: Val::Px(96.0),
+            height: Val::Px(24.0),
+            align_items: AlignItems::Center,
+            padding: UiRect::horizontal(Val::Px(4.0)),
+            border: UiRect::all(Val::Px(1.0)),
+            border_radius: BorderRadius::all(Val::Px(4.0)),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        BorderColor::all(Color::NONE),
+    ));
+    cx.commands.entity(editor).insert(edit(frame));
+    [frame, editor]
+}
+
+/// A small raised button showing a value, which sets another when pressed.
+fn value_button(cx: &mut Cx, shown: String, on: bool, press: OnPress) -> Entity {
+    let b = cx.commands.spawn((button(Kind::Button, shown), press)).id();
+    cx.commands.entity(b).insert((
+        Ui::new(Kind::Button).on(on),
+        Node {
+            min_width: Val::Px(96.0),
+            height: Val::Px(24.0),
+            padding: UiRect::horizontal(Val::Px(8.0)),
+            align_items: AlignItems::Center,
+            border_radius: BorderRadius::all(Val::Px(4.0)),
+            flex_shrink: 0.0,
+            ..default()
+        },
+    ));
+    b
+}
+
+fn icon_of(name: &str) -> Icon {
+    Icon::named(name).unwrap_or(Icon::Part)
+}
+
+struct PopoverWidget;
+impl Widget for PopoverWidget {
+    type Props = props::Popover;
+    fn spawn(p: &props::Popover, cx: &mut Cx) -> Parts {
+        let body = cx.commands.spawn(column(4.0)).id();
+        let node = cx
+            .commands
+            .spawn((
+                Node {
+                    min_width: Val::Px(220.0),
+                    padding: UiRect::all(Val::Px(10.0)),
+                    border_radius: BorderRadius::all(Val::Px(10.0)),
+                    ..column(8.0)
+                },
+                BackgroundColor(PANEL),
+                overlay_shadow(),
+            ))
+            .id();
+        let mut top = Vec::new();
+        if p.title.is_some() || p.icon.is_some() {
+            let mut title = Vec::new();
+            if let Some(icon) = &p.icon {
+                let image = cx.icon(icon_of(icon));
+                title.push(
+                    cx.commands
+                        .spawn((
+                            ImageNode::new(image).with_color(FG),
+                            Node {
+                                width: Val::Px(16.0),
+                                height: Val::Px(16.0),
+                                flex_shrink: 0.0,
+                                ..default()
+                            },
+                        ))
+                        .id(),
+                );
+            }
+            if let Some(text) = &p.title {
+                title.push(
+                    cx.commands
+                        .spawn((
+                            Text::new(text.clone()),
+                            font_at(Face::SemiBold, 13.0),
+                            TextColor(FG),
+                        ))
+                        .id(),
+                );
+            }
+            top.push(
+                cx.commands
+                    .spawn(Node {
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: Val::Px(6.0),
+                        ..default()
+                    })
+                    .add_children(&title)
+                    .id(),
+            );
+        }
+        top.push(body);
+        cx.commands.entity(node).add_children(&top);
+        Parts::container(node, body)
+    }
+}
+
+struct SectionWidget;
+impl Widget for SectionWidget {
+    type Props = props::Section;
+    fn spawn(p: &props::Section, cx: &mut Cx) -> Parts {
+        let mut heading = vec![
+            cx.commands
+                .spawn(text_in(Type::Caption, &p.title, crate::FAINT))
+                .id(),
+        ];
+        if let Some(meta) = &p.meta {
+            heading.push(
+                cx.commands
+                    .spawn(text_in(Type::Meta, meta, crate::FAINT))
+                    .id(),
+            );
+        }
+        let heading = cx
+            .commands
+            .spawn(Node {
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::SpaceBetween,
+                align_items: AlignItems::Center,
+                ..default()
+            })
+            .add_children(&heading)
+            .id();
+        let body = cx.commands.spawn(column(6.0)).id();
+        let node = cx
+            .commands
+            .spawn(column(6.0))
+            .add_children(&[heading, body])
+            .id();
+        Parts::container(node, body)
+    }
+}
+
+struct RowWidget;
+impl Widget for RowWidget {
+    type Props = props::Row;
+    fn spawn(_: &props::Row, cx: &mut Cx) -> Parts {
+        let node = cx
+            .commands
+            .spawn(Node {
+                flex_direction: FlexDirection::Row,
+                flex_wrap: FlexWrap::Wrap,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(6.0),
+                row_gap: Val::Px(6.0),
+                ..default()
+            })
+            .id();
+        Parts::container(node, node)
+    }
+}
+
+struct StripWidget;
+impl Widget for StripWidget {
+    type Props = props::Strip;
+    fn spawn(p: &props::Strip, cx: &mut Cx) -> Parts {
+        let body = cx
+            .commands
+            .spawn(Node {
+                align_items: AlignItems::Center,
+                ..column(4.0)
+            })
+            .id();
+        let mut parts = Vec::new();
+        if let Some(label) = &p.label {
+            parts.push(
+                cx.commands
+                    .spawn((
+                        Text::new(label.clone()),
+                        font_at(Face::Regular, 9.0),
+                        TextColor(DIM),
+                        TextLayout::justify(Justify::Center),
+                    ))
+                    .id(),
+            );
+        }
+        parts.push(body);
+        let node = cx
+            .commands
+            .spawn(Node {
+                align_items: AlignItems::Center,
+                ..column(4.0)
+            })
+            .add_children(&parts)
+            .id();
+        Parts::container(node, body)
+    }
+}
+
+struct ButtonWidget;
+impl Widget for ButtonWidget {
+    type Props = props::Button;
+    fn spawn(p: &props::Button, cx: &mut Cx) -> Parts {
+        let kind = match p.variant {
+            ButtonVariant::Button => Kind::Button,
+            ButtonVariant::Primary => Kind::Primary,
+            ButtonVariant::Menu => Kind::Row,
+        };
+        let action = OnAction {
+            root: cx.root,
+            action: p.action.clone(),
+        };
+        let node = cx
+            .commands
+            .spawn((button(kind, p.label.clone()), action))
+            .id();
+        if p.variant != ButtonVariant::Menu {
+            cx.commands
+                .entity(node)
+                .entry::<Node>()
+                .and_modify(|mut n| n.justify_content = JustifyContent::Center);
+        } else {
+            cx.commands.entity(node).insert(Node {
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::FlexStart,
+                align_items: AlignItems::Center,
+                min_height: Val::Px(28.0),
+                padding: UiRect::horizontal(Val::Px(8.0)),
+                border_radius: BorderRadius::all(Val::Px(RADIUS)),
+                ..default()
+            });
+        }
+        Parts::leaf(node)
+    }
+}
+
+struct ToolWidget;
+impl Widget for ToolWidget {
+    type Props = props::Tool;
+    fn spawn(p: &props::Tool, cx: &mut Cx) -> Parts {
+        let image = cx.icon(icon_of(&p.icon));
+        let icon = cx
+            .commands
+            .spawn((
+                ImageNode::new(image),
+                Node {
+                    width: Val::Px(18.0),
+                    height: Val::Px(18.0),
+                    ..default()
+                },
+                Ink::Icon,
+                Pickable::IGNORE,
+            ))
+            .id();
+        let label = cx
+            .commands
+            .spawn((
+                Text::new(p.label.clone()),
+                font_at(Face::Regular, 9.0),
+                TextLayout::justify(Justify::Center),
+                Ink::Meta,
+                Pickable::IGNORE,
+            ))
+            .id();
+        let node = cx
+            .commands
+            .spawn((
+                piece(Kind::IconButton),
+                Pressable,
+                OnAction {
+                    root: cx.root,
+                    action: p.action.clone(),
+                },
+            ))
+            .insert((
+                Ui::new(Kind::IconButton).on(p.on),
+                Node {
+                    width: Val::Px(44.0),
+                    padding: UiRect::axes(Val::Px(2.0), Val::Px(4.0)),
+                    border_radius: BorderRadius::all(Val::Px(6.0)),
+                    ..column(2.0)
+                },
+            ))
+            .add_children(&[icon, label])
+            .id();
+        cx.commands
+            .entity(node)
+            .entry::<Node>()
+            .and_modify(|mut n| {
+                n.align_items = AlignItems::Center;
+            });
+        Parts::leaf(node)
+    }
+
+    fn update(p: &props::Tool, old: &props::Tool, parts: &Parts, cx: &mut Cx) -> bool {
+        // Lighting a tool is the common change; anything else redraws it.
+        if (props::Tool {
+            on: p.on,
+            ..old.clone()
+        }) != *p
+        {
+            return false;
+        }
+        let on = p.on;
+        cx.commands
+            .entity(parts.node)
+            .entry::<Ui>()
+            .and_modify(move |mut ui| ui.on = on);
+        true
+    }
+}
+
+struct NumberWidget;
+impl Widget for NumberWidget {
+    type Props = props::Number;
+    fn spawn(p: &props::Number, cx: &mut Cx) -> Parts {
+        let root = cx.root;
+        let (bind, bounds) = (p.bind.clone(), (p.min, p.max));
+        let field = field_box(cx, show_number(p.value), |frame| OnEdit {
+            root,
+            bind,
+            number: Some(bounds),
+            frame,
+        });
+        let label = match &p.unit {
+            Some(unit) => format!("{} ({unit})", p.label),
+            None => p.label.clone(),
+        };
+        let node = field_row(cx, &label, field[0]);
+        Parts {
+            extra: field.to_vec(),
+            ..Parts::leaf(node)
+        }
+    }
+
+    fn update(p: &props::Number, old: &props::Number, parts: &Parts, cx: &mut Cx) -> bool {
+        // While its box is being typed in, a field keeps what is typed.
+        editing(parts, cx)
+            && props::Number {
+                value: p.value,
+                ..old.clone()
+            } == *p
+    }
+}
+
+struct TextWidget;
+impl Widget for TextWidget {
+    type Props = props::Text;
+    fn spawn(p: &props::Text, cx: &mut Cx) -> Parts {
+        let root = cx.root;
+        let bind = p.bind.clone();
+        let field = field_box(cx, p.value.clone(), |frame| OnEdit {
+            root,
+            bind,
+            number: None,
+            frame,
+        });
+        let node = field_row(cx, &p.label, field[0]);
+        Parts {
+            extra: field.to_vec(),
+            ..Parts::leaf(node)
+        }
+    }
+
+    fn update(p: &props::Text, old: &props::Text, parts: &Parts, cx: &mut Cx) -> bool {
+        editing(parts, cx)
+            && props::Text {
+                value: p.value.clone(),
+                ..old.clone()
+            } == *p
+    }
+}
+
+/// Whether the focus is in this field's box (`extra` is its frame and
+/// editor).
+fn editing(parts: &Parts, cx: &Cx) -> bool {
+    cx.focus.is_some_and(|focus| parts.extra.contains(&focus))
+}
+
+struct ToggleWidget;
+impl Widget for ToggleWidget {
+    type Props = props::Toggle;
+    fn spawn(p: &props::Toggle, cx: &mut Cx) -> Parts {
+        let press = OnPress {
+            root: cx.root,
+            bind: p.bind.clone(),
+            value: Value::Bool(!p.value),
+        };
+        let b = value_button(
+            cx,
+            if p.value { "On" } else { "Off" }.into(),
+            p.value,
+            press,
+        );
+        let node = field_row(cx, &p.label, b);
+        Parts::leaf(node)
+    }
+}
+
+struct ChoiceWidget;
+impl Widget for ChoiceWidget {
+    type Props = props::Choice;
+    fn spawn(p: &props::Choice, cx: &mut Cx) -> Parts {
+        let at = p.options.iter().position(|o| *o == p.value);
+        let next = match at {
+            Some(i) => p.options.get((i + 1) % p.options.len().max(1)),
+            None => p.options.first(),
+        }
+        .cloned()
+        .unwrap_or_default();
+        let press = OnPress {
+            root: cx.root,
+            bind: p.bind.clone(),
+            value: Value::String(next),
+        };
+        let b = value_button(cx, format!("{}  ▾", p.value), false, press);
+        let node = field_row(cx, &p.label, b);
+        Parts::leaf(node)
+    }
+}
+
+struct NoteWidget;
+impl Widget for NoteWidget {
+    type Props = props::Note;
+    fn spawn(p: &props::Note, cx: &mut Cx) -> Parts {
+        Parts::leaf(
+            cx.commands
+                .spawn(text_wrap_in(Type::Meta, &p.text, DIM))
+                .id(),
+        )
+    }
+}
+
+struct HintWidget;
+impl Widget for HintWidget {
+    type Props = props::Hint;
+    fn spawn(p: &props::Hint, cx: &mut Cx) -> Parts {
+        let text = cx
+            .commands
+            .spawn(text_wrap_in(Type::Meta, &p.text, DIM))
+            .id();
+        let node = cx
+            .commands
+            .spawn((
+                Node {
+                    max_width: Val::Px(150.0),
+                    padding: UiRect::axes(Val::Px(8.0), Val::Px(5.0)),
+                    border_radius: BorderRadius::all(Val::Px(6.0)),
+                    ..default()
+                },
+                BackgroundColor(PANEL),
+            ))
+            .add_child(text)
+            .id();
+        Parts::leaf(node)
+    }
+}

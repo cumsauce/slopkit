@@ -18,10 +18,14 @@
 //! - **Controls** on Bevy's headless widgets: [`text_field`] (with
 //!   [`TextFieldFrame`]) or [`text_box`], [`button`], [`icon_button`],
 //!   [`slider`], [`color_input`] and [`FocusRing`].
+//! - **Described UI** ([`element`]): an [`element::Element`] tree of plain
+//!   data, drawn from these pieces and redrawn where it changes; its buttons
+//!   and fields report [`element::ElementEvent`]s.
 //!
 //! Add [`SlopkitPlugin`] once. Nothing here depends on Feathers.
 
 mod color_input;
+pub mod element;
 mod focus;
 mod icons;
 mod pieces;
@@ -36,7 +40,7 @@ pub use icons::*;
 pub use pieces::*;
 pub use slider::*;
 pub use text::*;
-pub use text_field::{TextField, TextFieldFrame, text_box, text_field, text_frame};
+pub use text_field::{TextField, TextFieldFrame, text_box, text_box_parts, text_field, text_frame};
 pub use tokens::*;
 
 use bevy::prelude::*;
@@ -65,6 +69,12 @@ impl Plugin for SlopkitPlugin {
             )
             .add_systems(Update, text_field::style_cursors)
             .add_systems(PostUpdate, (paint, paint_sliders));
+        app.init_resource::<element::Widgets>()
+            .add_message::<element::ElementEvent>()
+            .add_observer(element::on_activate)
+            .add_systems(Update, element::edits)
+            .add_systems(PostUpdate, element::draw.before(paint));
+        element::register_builtin(app);
         color_input::plugin(app);
         focus::plugin(app);
     }

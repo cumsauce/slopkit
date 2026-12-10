@@ -1,0 +1,173 @@
+//! UI described as plain data: an [`Element`] tree that slopkit draws with
+//! its own components (`render`). Rust builds UI by producing elements; a
+//! script can build the same tree, since an element is only a `type`, an
+//! optional `key`, its properties and its children.
+//!
+//! Rules that keep descriptions growable:
+//! - **Semantic, not styled.** An element says what it is (a number field, a
+//!   section), never pixels or colours; the look comes from the kit's tokens
+//!   and, where needed, a fixed `variant`.
+//! - **Events are data.** A button names an `action`, a field a `bind`; a
+//!   click or an edit arrives as an [`ElementEvent`] for the host to map onto
+//!   its own commands. Descriptions stay comparable and safe to rebuild.
+//! - **Open set of kinds.** Each kind is a [`Widget`] with typed props
+//!   ([`props`]); the kit registers its own and an app adds more with
+//!   [`AppWidgets::register_widget`]. Unknown properties are ignored, so an
+//!   older host still draws a newer description.
+//! - **Stable identity.** Siblings are matched by `key`, else `bind`, else
+//!   `action`, else position, so a field keeps its focus and typed text when
+//!   other elements come and go.
+
+pub mod props;
+mod render;
+mod widgets;
+
+pub use props::{ButtonVariant, Props};
+pub use render::*;
+
+/// Registers the kit's own kinds (popover, section, row, strip, button,
+/// tool, number, text, toggle, choice, note, hint).
+pub(crate) fn register_builtin(app: &mut bevy::prelude::App) {
+    let mut widgets = app.world_mut().get_resource_or_init::<Widgets>();
+    widgets::register(&mut widgets);
+}
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+/// One node of a described UI.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Element {
+    /// The widget kind: `"popover"`, `"number"`, ...
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Identity among siblings, when `bind` and `action` do not give one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub children: Vec<Element>,
+    /// The kind's properties, read through its typed [`Props`].
+    #[serde(flatten)]
+    pub props: Map<String, Value>,
+}
+
+impl Element {
+    /// An element of a kind from its typed properties.
+    pub fn of<P: Props>(props: P) -> Self {
+        let props = match serde_json::to_value(props) {
+            Ok(Value::Object(map)) => map,
+            _ => Map::new(),
+        };
+        Element {
+            kind: P::KIND.to_owned(),
+            key: None,
+            children: Vec::new(),
+            props,
+        }
+    }
+
+    pub fn key(mut self, key: impl Into<String>) -> Self {
+        self.key = Some(key.into());
+        self
+    }
+
+    pub fn child(mut self, child: Element) -> Self {
+        self.children.push(child);
+        self
+    }
+
+    pub fn children(mut self, children: impl IntoIterator<Item = Element>) -> Self {
+        self.children.extend(children);
+        self
+    }
+
+    /// Who this element is among its siblings at `index`.
+    pub fn identity(&self, index: usize) -> String {
+        if let Some(key) = &self.key {
+            return format!("key:{key}");
+        }
+        for name in ["bind", "action"] {
+            if let Some(Value::String(v)) = self.props.get(name) {
+                return format!("{name}:{v}");
+            }
+        }
+        format!("at:{index}")
+    }
+
+    /// The typed properties, or what is wrong with them.
+    pub fn props<P: Props>(&self) -> Result<P, String> {
+        serde_json::from_value(Value::Object(self.props.clone()))
+            .map_err(|e| format!("{} \"{}\": {e}", self.kind, self.identity(0)))
+    }
+}
+
+/// Every built-in kind once, for galleries and checks against the design.
+pub fn gallery() -> Element {
+    Element::of(props::Popover {
+        title: Some("Town".into()),
+        icon: Some("house".into()),
+    })
+    .children([
+        Element::of(props::Button {
+            label: "Avenue".into(),
+            action: "avenue".into(),
+            variant: ButtonVariant::Menu,
+        }),
+        Element::of(props::Number {
+            label: "Spacing (m)".into(),
+            bind: "spacing".into(),
+            value: 24.0,
+            min: Some(4.0),
+            max: None,
+            unit: None,
+        }),
+        Element::of(props::Text {
+            label: "Name".into(),
+            bind: "name".into(),
+            value: "Old town".into(),
+        }),
+        Element::of(props::Toggle {
+            label: "Sidewalks".into(),
+            bind: "sidewalks".into(),
+            value: true,
+        }),
+        Element::of(props::Choice {
+            label: "Style".into(),
+            bind: "style".into(),
+            value: "grid".into(),
+            options: vec!["grid".into(), "organic".into()],
+        }),
+        Element::of(props::Section {
+            title: "Lots".into(),
+            meta: Some("12".into()),
+        })
+        .child(Element::of(props::Note {
+            text: "Lots follow the blocks.".into(),
+        })),
+        Element::of(props::Row {}).children([
+            Element::of(props::Tool {
+                icon: "route".into(),
+                label: "Road".into(),
+                action: "road".into(),
+                on: true,
+            }),
+            Element::of(props::Tool {
+                icon: "house".into(),
+                label: "Houses".into(),
+                action: "houses".into(),
+                on: false,
+            }),
+        ]),
+        Element::of(props::Hint {
+            text: "Click, or drag from start to end".into(),
+        }),
+        Element::of(props::Button {
+            label: "Run".into(),
+            action: "run".into(),
+            variant: ButtonVariant::Primary,
+        }),
+    ])
+}
+
+#[cfg(test)]
+mod tests;

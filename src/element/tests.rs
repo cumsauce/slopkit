@@ -563,3 +563,50 @@ fn numbers_read_as_typed() {
     assert_eq!(show_number(6360.0), "6360");
     assert_eq!(show_number(-0.5), "-0.5");
 }
+
+#[test]
+fn a_vector_box_sends_its_own_value_through_the_factor() {
+    let mut app = app();
+    let root = app
+        .world_mut()
+        .spawn(ElementRoot(Element::of(props::Vector {
+            label: "Rotation".into(),
+            bind: "rotation".into(),
+            value: vec![0.0, std::f64::consts::FRAC_PI_2, 0.0],
+            factor: Some(180.0 / std::f64::consts::PI),
+            ..default()
+        })))
+        .id();
+    app.update();
+    let world = app.world_mut();
+    let editors: Vec<(Entity, String)> = world
+        .query::<(Entity, &OnEdit)>()
+        .iter(world)
+        .map(|(e, o)| (e, o.bind.clone()))
+        .collect();
+    let (y, _) = editors
+        .iter()
+        .find(|(_, b)| b == "rotation.1")
+        .expect("a Y box")
+        .clone();
+    assert_eq!(
+        world.get::<EditableText>(y).map(|t| t.value().to_string()),
+        Some("90".into())
+    );
+    world
+        .resource_mut::<InputFocus>()
+        .set(y, bevy::input_focus::FocusCause::Pressed);
+    world.entity_mut(y).insert(EditableText::new("180"));
+    app.update();
+    let sent = events(&mut app);
+    let ElementEvent::Change {
+        root: r,
+        bind,
+        value,
+    } = &sent[0]
+    else {
+        panic!("{sent:?}");
+    };
+    assert_eq!((*r, bind.as_str()), (root, "rotation.1"));
+    assert!((value.as_f64().unwrap_or_default() - std::f64::consts::PI).abs() < 1e-9);
+}

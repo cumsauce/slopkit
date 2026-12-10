@@ -388,6 +388,9 @@ pub struct OnEdit {
     /// The frame that shows an invalid value.
     pub frame: Entity,
     pub commit: Commit,
+    /// A number is shown multiplied by this, and sent divided by it
+    /// (degrees shown for radians kept).
+    pub factor: f64,
 }
 
 /// A button that opens or closes a list under it (`popup`).
@@ -447,7 +450,14 @@ fn value_of(edit: &OnEdit, text: &EditableText) -> Option<Value> {
     let typed = text.value().to_string();
     match edit.number {
         None => Some(Value::String(typed)),
-        Some((min, max)) => parse_number(&typed, min, max),
+        Some((min, max)) => {
+            let shown = parse_number(&typed, min, max)?.as_f64()?;
+            let factor = if edit.factor == 0.0 { 1.0 } else { edit.factor };
+            if factor == 1.0 {
+                return parse_number(&typed, min, max);
+            }
+            Some(Value::from(shown / factor))
+        }
     }
 }
 

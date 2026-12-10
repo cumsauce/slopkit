@@ -28,6 +28,7 @@ pub(crate) fn register(widgets: &mut Widgets) {
     widgets.register::<SliderWidget>();
     widgets.register::<ColorWidget>();
     widgets.register::<DividerWidget>();
+    widgets.register::<VectorWidget>();
     widgets.register::<NoteWidget>();
     widgets.register::<HintWidget>();
 }
@@ -495,6 +496,7 @@ impl Widget for NumberWidget {
             number: Some(bounds),
             frame,
             commit,
+            factor: 1.0,
         });
         let label = match &p.unit {
             Some(unit) => format!("{} ({unit})", p.label),
@@ -529,6 +531,7 @@ impl Widget for TextWidget {
             number: None,
             frame,
             commit,
+            factor: 1.0,
         });
         let node = field_row(cx, &p.label, field[0]);
         Parts {
@@ -775,6 +778,89 @@ impl Widget for ColorWidget {
                 }
             });
         true
+    }
+}
+
+struct VectorWidget;
+impl Widget for VectorWidget {
+    type Props = props::Vector;
+    fn spawn(p: &props::Vector, cx: &mut Cx) -> Parts {
+        const AXES: [(&str, Color); 4] = [
+            ("X", Color::srgb(0.9, 0.55, 0.54)),
+            ("Y", Color::srgb(0.55, 0.8, 0.61)),
+            ("Z", Color::srgb(0.55, 0.71, 0.94)),
+            ("W", DIM),
+        ];
+        let factor = p.factor.unwrap_or(1.0);
+        let mut boxes = Vec::new();
+        let mut extra = Vec::new();
+        for (i, value) in p.value.iter().enumerate() {
+            let (name, color) = match &p.labels {
+                Some(labels) => (labels.get(i).map_or("", String::as_str), DIM),
+                None => AXES.get(i).copied().unwrap_or(("", DIM)),
+            };
+            let (frame, editor) = text_box_parts(cx.commands, show_number(value * factor));
+            cx.commands.entity(editor).insert(OnEdit {
+                root: cx.root,
+                bind: format!("{}.{i}", p.bind),
+                number: Some((p.min, p.max)),
+                frame,
+                commit: p.commit,
+                factor,
+            });
+            cx.commands.entity(frame).insert((
+                Node {
+                    flex_grow: 1.0,
+                    flex_basis: Val::Px(0.0),
+                    min_width: Val::Px(0.0),
+                    height: Val::Px(24.0),
+                    align_items: AlignItems::Center,
+                    padding: UiRect::horizontal(Val::Px(5.0)),
+                    column_gap: Val::Px(4.0),
+                    border: UiRect::all(Val::Px(1.0)),
+                    border_radius: BorderRadius::all(Val::Px(4.0)),
+                    ..default()
+                },
+                BorderColor::all(Color::NONE),
+            ));
+            if !name.is_empty() {
+                let letter = cx
+                    .commands
+                    .spawn((text_in(Type::Meta, name, color), Pickable::IGNORE))
+                    .id();
+                cx.commands.entity(frame).insert_children(0, &[letter]);
+            }
+            boxes.push(frame);
+            extra.extend([frame, editor]);
+        }
+        let row = cx
+            .commands
+            .spawn(Node {
+                flex_direction: FlexDirection::Row,
+                column_gap: Val::Px(5.0),
+                ..default()
+            })
+            .add_children(&boxes)
+            .id();
+        let label = cx.commands.spawn(text_in(Type::Meta, &p.label, DIM)).id();
+        let node = cx
+            .commands
+            .spawn(column(4.0))
+            .add_children(&[label, row])
+            .id();
+        Parts {
+            extra,
+            ..Parts::leaf(node)
+        }
+    }
+
+    fn update(p: &props::Vector, old: &props::Vector, parts: &Parts, cx: &mut Cx) -> bool {
+        // While one of its boxes is typed in, it keeps what is typed.
+        editing(parts, cx)
+            && props::Vector {
+                value: p.value.clone(),
+                ..old.clone()
+            } == *p
     }
 }
 

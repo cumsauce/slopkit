@@ -198,6 +198,29 @@ pub struct Color {
 }
 kind!(Color, "color");
 
+/// A label over a row of number boxes, one per value (X, Y, Z by default).
+/// Each box sends its own number to `<bind>.<index>`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Vector {
+    pub label: String,
+    pub bind: String,
+    pub value: Vec<f64>,
+    /// A short name per box ("U", "V"); coloured X, Y, Z, W if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labels: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+    /// Values are shown multiplied by this and sent divided by it (57.2958
+    /// shows radians as degrees).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub factor: Option<f64>,
+    #[serde(default)]
+    pub commit: Commit,
+}
+kind!(Vector, "vector");
+
 /// A horizontal rule between groups.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Divider {}

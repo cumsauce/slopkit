@@ -28,7 +28,7 @@ pub use props::{ButtonVariant, Commit, Props};
 pub use render::*;
 
 /// Registers the kit's own kinds (popover, section, row, strip, button,
-/// tool, number, text, toggle, choice, slider, color, divider, note, hint).
+/// tool, number, text, toggle, choice, slider, color, vector, divider, note, hint).
 pub(crate) fn register_builtin(app: &mut bevy::prelude::App) {
     let mut widgets = app.world_mut().get_resource_or_init::<Widgets>();
     widgets::register(&mut widgets);
@@ -192,6 +192,12 @@ pub fn gallery() -> Element {
                 ..Default::default()
             }),
         ]),
+        Element::of(props::Vector {
+            label: "Position".into(),
+            bind: "position".into(),
+            value: vec![1.0, 0.0, -2.5],
+            ..Default::default()
+        }),
         Element::of(props::Divider {}),
         Element::of(props::Hint {
             text: "Click, or drag from start to end".into(),

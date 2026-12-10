@@ -180,8 +180,12 @@ impl Widget for SectionWidget {
                         linebreak: LineBreak::WordOrCharacter,
                         ..default()
                     },
+                    // It takes the row's free width (beside any meta) and
+                    // wraps within it; shrunk to fit, it would wrap at
+                    // every letter.
                     Node {
-                        flex_shrink: 1.0,
+                        flex_grow: 1.0,
+                        flex_basis: Val::Px(0.0),
                         min_width: Val::Px(0.0),
                         ..default()
                     },

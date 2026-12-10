@@ -5,10 +5,10 @@ use bevy::ui_widgets::Button as Pressable;
 use serde_json::Value;
 
 use super::props::{self, ButtonVariant};
-use super::render::{Cx, OnAction, OnEdit, OnPress, Parts, Widget, Widgets, show_number};
+use super::render::{Cx, OnAction, OnEdit, OnPress, Parts, Tip, Widget, Widgets, show_number};
 use crate::{
-    DIM, FG, Face, GAP, Icon, Ink, Kind, PANEL, RADIUS, Type, Ui, button, font_at, overlay_shadow,
-    piece, text_box_parts, text_in, text_wrap_in,
+    DIM, FG, Face, GAP, Icon, Ink, Kind, OVERLAY, OVERLAY_RADIUS, PANEL, RADIUS, Type, Ui, button,
+    font_at, overlay_shadow, piece, text_box_parts, text_in, text_wrap_in,
 };
 
 pub(crate) fn register(widgets: &mut Widgets) {
@@ -90,10 +90,6 @@ fn value_button(cx: &mut Cx, shown: String, on: bool, press: OnPress) -> Entity 
     b
 }
 
-fn icon_of(name: &str) -> Icon {
-    Icon::named(name).unwrap_or(Icon::Part)
-}
-
 struct PopoverWidget;
 impl Widget for PopoverWidget {
     type Props = props::Popover;
@@ -116,7 +112,7 @@ impl Widget for PopoverWidget {
         if p.title.is_some() || p.icon.is_some() {
             let mut title = Vec::new();
             if let Some(icon) = &p.icon {
-                let image = cx.icon(icon_of(icon));
+                let image = cx.icon_named(icon);
                 title.push(
                     cx.commands
                         .spawn((
@@ -223,7 +219,7 @@ impl Widget for StripWidget {
             .commands
             .spawn(Node {
                 align_items: AlignItems::Center,
-                ..column(4.0)
+                ..column(2.0)
             })
             .id();
         let mut parts = Vec::new();
@@ -240,12 +236,20 @@ impl Widget for StripWidget {
             );
         }
         parts.push(body);
+        // The tool column's panel.
         let node = cx
             .commands
-            .spawn(Node {
-                align_items: AlignItems::Center,
-                ..column(4.0)
-            })
+            .spawn((
+                Node {
+                    align_items: AlignItems::Center,
+                    min_width: Val::Px(40.0),
+                    padding: UiRect::all(Val::Px(4.0)),
+                    border_radius: BorderRadius::all(Val::Px(OVERLAY_RADIUS)),
+                    ..column(2.0)
+                },
+                BackgroundColor(OVERLAY),
+                overlay_shadow(),
+            ))
             .add_children(&parts)
             .id();
         Parts::container(node, body)
@@ -293,35 +297,26 @@ struct ToolWidget;
 impl Widget for ToolWidget {
     type Props = props::Tool;
     fn spawn(p: &props::Tool, cx: &mut Cx) -> Parts {
-        let image = cx.icon(icon_of(&p.icon));
+        let image = cx.icon_named(&p.icon);
         let icon = cx
             .commands
             .spawn((
                 ImageNode::new(image),
                 Node {
-                    width: Val::Px(18.0),
-                    height: Val::Px(18.0),
+                    width: Val::Px(16.0),
+                    height: Val::Px(16.0),
                     ..default()
                 },
                 Ink::Icon,
                 Pickable::IGNORE,
             ))
             .id();
-        let label = cx
-            .commands
-            .spawn((
-                Text::new(p.label.clone()),
-                font_at(Face::Regular, 9.0),
-                TextLayout::justify(Justify::Center),
-                Ink::Meta,
-                Pickable::IGNORE,
-            ))
-            .id();
-        let node = cx
+        let button = cx
             .commands
             .spawn((
                 piece(Kind::IconButton),
                 Pressable,
+                Tip(p.label.clone()),
                 OnAction {
                     root: cx.root,
                     action: p.action.clone(),
@@ -330,21 +325,55 @@ impl Widget for ToolWidget {
             .insert((
                 Ui::new(Kind::IconButton).on(p.on),
                 Node {
-                    width: Val::Px(44.0),
-                    padding: UiRect::axes(Val::Px(2.0), Val::Px(4.0)),
-                    border_radius: BorderRadius::all(Val::Px(6.0)),
-                    ..column(2.0)
+                    width: Val::Px(32.0),
+                    height: Val::Px(32.0),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    border_radius: BorderRadius::all(Val::Px(RADIUS)),
+                    ..default()
                 },
             ))
-            .add_children(&[icon, label])
+            .add_child(icon)
             .id();
-        cx.commands
-            .entity(node)
-            .entry::<Node>()
-            .and_modify(|mut n| {
-                n.align_items = AlignItems::Center;
-            });
-        Parts::leaf(node)
+        let mut parts = vec![button];
+        if p.menu {
+            let corner = cx.icon(Icon::Corner);
+            parts.push(
+                cx.commands
+                    .spawn((
+                        ImageNode::new(corner).with_color(DIM),
+                        Node {
+                            position_type: PositionType::Absolute,
+                            right: Val::Px(0.0),
+                            bottom: Val::Px(0.0),
+                            width: Val::Px(8.0),
+                            height: Val::Px(8.0),
+                            ..default()
+                        },
+                        Pickable::IGNORE,
+                    ))
+                    .id(),
+            );
+        }
+        // The flyout: the tool's children, to its right.
+        let slot = cx
+            .commands
+            .spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(42.0),
+                    top: Val::Px(0.0),
+                    ..default()
+                },
+                GlobalZIndex(10),
+            ))
+            .id();
+        parts.push(slot);
+        let node = cx.commands.spawn(Node::default()).add_children(&parts).id();
+        Parts {
+            extra: vec![button],
+            ..Parts::container(node, slot)
+        }
     }
 
     fn update(p: &props::Tool, old: &props::Tool, parts: &Parts, cx: &mut Cx) -> bool {
@@ -357,10 +386,12 @@ impl Widget for ToolWidget {
             return false;
         }
         let on = p.on;
-        cx.commands
-            .entity(parts.node)
-            .entry::<Ui>()
-            .and_modify(move |mut ui| ui.on = on);
+        if let Some(button) = parts.extra.first() {
+            cx.commands
+                .entity(*button)
+                .entry::<Ui>()
+                .and_modify(move |mut ui| ui.on = on);
+        }
         true
     }
 }
@@ -370,12 +401,13 @@ impl Widget for NumberWidget {
     type Props = props::Number;
     fn spawn(p: &props::Number, cx: &mut Cx) -> Parts {
         let root = cx.root;
-        let (bind, bounds) = (p.bind.clone(), (p.min, p.max));
+        let (bind, bounds, commit) = (p.bind.clone(), (p.min, p.max), p.commit);
         let field = field_box(cx, show_number(p.value), |frame| OnEdit {
             root,
             bind,
             number: Some(bounds),
             frame,
+            commit,
         });
         let label = match &p.unit {
             Some(unit) => format!("{} ({unit})", p.label),
@@ -403,12 +435,13 @@ impl Widget for TextWidget {
     type Props = props::Text;
     fn spawn(p: &props::Text, cx: &mut Cx) -> Parts {
         let root = cx.root;
-        let bind = p.bind.clone();
+        let (bind, commit) = (p.bind.clone(), p.commit);
         let field = field_box(cx, p.value.clone(), |frame| OnEdit {
             root,
             bind,
             number: None,
             frame,
+            commit,
         });
         let node = field_row(cx, &p.label, field[0]);
         Parts {

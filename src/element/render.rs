@@ -8,7 +8,7 @@ use bevy::text::EditableText;
 use bevy::ui_widgets::Activate;
 use serde_json::{Map, Value};
 
-use super::{Element, Props};
+use super::{Element, Props, props::Commit};
 use crate::{BAD, Icon, Icons};
 
 /// What the host hears from a described UI. `root` is the entity holding the
@@ -80,6 +80,15 @@ pub struct Rendered {
 #[derive(Component)]
 pub struct ElementError;
 
+/// Images a host names for use as icons (`icon = "houses/terrace.svg"`),
+/// beside the kit's own icons. Fill it before drawing.
+#[derive(Resource, Default)]
+pub struct ImageIcons(pub HashMap<String, Handle<Image>>);
+
+/// The name a hovered piece shows: a tool's label. Hosts draw it.
+#[derive(Component, Clone, Debug, PartialEq)]
+pub struct Tip(pub String);
+
 /// What a widget draws with.
 pub struct Cx<'a, 'w, 's> {
     pub commands: &'a mut Commands<'w, 's>,
@@ -89,6 +98,7 @@ pub struct Cx<'a, 'w, 's> {
     pub focus: Option<Entity>,
     icons: Option<&'a mut Icons>,
     images: Option<&'a mut Assets<Image>>,
+    named: Option<&'a ImageIcons>,
 }
 
 impl Cx<'_, '_, '_> {
@@ -98,6 +108,18 @@ impl Cx<'_, '_, '_> {
         match (&mut self.icons, &mut self.images) {
             (Some(icons), Some(images)) => icons.get(images, icon),
             _ => Handle::default(),
+        }
+    }
+
+    /// An icon by name: a kit icon, else an image the host named, else the
+    /// generic part.
+    pub fn icon_named(&mut self, name: &str) -> Handle<Image> {
+        if let Some(icon) = Icon::named(name) {
+            return self.icon(icon);
+        }
+        match self.named.and_then(|n| n.0.get(name)) {
+            Some(image) => image.clone(),
+            None => self.icon(Icon::Part),
         }
     }
 }
@@ -183,6 +205,7 @@ pub(crate) fn draw(
     focus: Option<Res<InputFocus>>,
     mut icons: Option<ResMut<Icons>>,
     mut images: Option<ResMut<Assets<Image>>>,
+    named: Option<Res<ImageIcons>>,
 ) {
     for (root, ElementRoot(tree), drawn) in &roots {
         if drawn.is_some_and(|d| &d.0 == tree) {
@@ -194,6 +217,7 @@ pub(crate) fn draw(
             focus: focus.as_ref().and_then(|f| f.get()),
             icons: icons.as_deref_mut(),
             images: images.as_deref_mut(),
+            named: named.as_deref(),
         };
         let old = drawn_children(root, &children, &rendered);
         reconcile(
@@ -347,6 +371,7 @@ pub struct OnEdit {
     pub number: Option<(Option<f64>, Option<f64>)>,
     /// The frame that shows an invalid value.
     pub frame: Entity,
+    pub commit: Commit,
 }
 
 pub(crate) fn on_activate(
@@ -369,8 +394,17 @@ pub(crate) fn on_activate(
     }
 }
 
-/// Typing in a focused field sends its value when it is valid, and marks
-/// the field while it is not.
+/// The value a field holds, if it is valid.
+fn value_of(edit: &OnEdit, text: &EditableText) -> Option<Value> {
+    let typed = text.value().to_string();
+    match edit.number {
+        None => Some(Value::String(typed)),
+        Some((min, max)) => parse_number(&typed, min, max),
+    }
+}
+
+/// Typing in a focused field marks it while its value is not valid, and
+/// sends each valid value of a [`Commit::Typing`] field.
 pub(crate) fn edits(
     fields: Query<(Entity, &OnEdit, &EditableText), Changed<EditableText>>,
     focus: Option<Res<InputFocus>>,
@@ -383,11 +417,7 @@ pub(crate) fn edits(
         if focused != Some(entity) {
             continue;
         }
-        let typed = text.value().to_string();
-        let value = match edit.number {
-            None => Some(Value::String(typed)),
-            Some((min, max)) => parse_number(&typed, min, max),
-        };
+        let value = value_of(edit, text);
         if let Ok(mut border) = frames.get_mut(edit.frame) {
             border.set_if_neq(BorderColor::all(if value.is_some() {
                 Color::NONE
@@ -395,7 +425,37 @@ pub(crate) fn edits(
                 BAD
             }));
         }
-        if let Some(value) = value {
+        if let (Some(value), Commit::Typing) = (value, edit.commit) {
+            out.write(ElementEvent::Change {
+                root: edit.root,
+                bind: edit.bind.clone(),
+                value,
+            });
+        }
+    }
+}
+
+/// A [`Commit::Enter`] field sends its value on Enter, or when the focus
+/// leaves it, if the value is valid.
+pub(crate) fn commits(
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    focus: Option<Res<InputFocus>>,
+    fields: Query<(&OnEdit, &EditableText)>,
+    mut before: Local<Option<Entity>>,
+    mut out: MessageWriter<ElementEvent>,
+) {
+    let now = focus.as_ref().and_then(|f| f.get());
+    let left = before.filter(|b| Some(*b) != now);
+    *before = now.filter(|f| fields.contains(*f));
+    let enter = keys.is_some_and(|k| k.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter]));
+    for target in left.into_iter().chain(now.filter(|_| enter)) {
+        let Ok((edit, text)) = fields.get(target) else {
+            continue;
+        };
+        if edit.commit != Commit::Enter {
+            continue;
+        }
+        if let Some(value) = value_of(edit, text) {
             out.write(ElementEvent::Change {
                 root: edit.root,
                 bind: edit.bind.clone(),

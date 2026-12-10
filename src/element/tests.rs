@@ -236,6 +236,7 @@ fn invalid_numbers_are_not_sent() {
         min: Some(1.0),
         max: Some(8.0),
         unit: None,
+        ..default()
     });
     app.world_mut().spawn(ElementRoot(popover(vec![bounded])));
     app.update();
@@ -314,4 +315,77 @@ fn icons_are_found_by_name() {
     assert_eq!(Icon::named("chevron_right"), Some(Icon::ChevronRight));
     assert_eq!(Icon::named("Circle-Plus"), Some(Icon::CirclePlus));
     assert_eq!(Icon::named("nope"), None);
+}
+
+#[test]
+fn an_enter_field_sends_when_the_focus_leaves_not_while_typing() {
+    let mut app = app();
+    app.add_systems(Update, commits);
+    let field = Element::of(props::Number {
+        label: "Floors".into(),
+        bind: "entity.facade.floors".into(),
+        value: 2.0,
+        commit: props::Commit::Enter,
+        ..default()
+    });
+    let root = app
+        .world_mut()
+        .spawn(ElementRoot(popover(vec![field])))
+        .id();
+    app.update();
+    let drawn_field = drawn(&mut app)["number/bind:entity.facade.floors"];
+    let editor = app
+        .world()
+        .get::<Rendered>(drawn_field)
+        .map(|r| r.parts.extra[1])
+        .expect("an editor");
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(editor, bevy::input_focus::FocusCause::Pressed);
+    app.update();
+    app.world_mut()
+        .entity_mut(editor)
+        .insert(EditableText::new("3"));
+    app.update();
+    assert_eq!(events(&mut app), vec![], "typing sends nothing");
+    app.world_mut().resource_mut::<InputFocus>().clear();
+    app.update();
+    assert_eq!(
+        events(&mut app),
+        vec![ElementEvent::Change {
+            root,
+            bind: "entity.facade.floors".into(),
+            value: json!(3),
+        }]
+    );
+}
+
+#[test]
+fn a_tools_children_are_its_flyout() {
+    let mut app = app();
+    let tool = Element::of(props::Tool {
+        icon: "house".into(),
+        label: "Town".into(),
+        action: "open:town".into(),
+        menu: true,
+        ..default()
+    })
+    .child(popover(vec![number("spacing", 24.0)]));
+    app.world_mut().spawn(ElementRoot(tool));
+    app.update();
+    let found = drawn(&mut app);
+    let world = app.world();
+    let slot = world
+        .get::<Rendered>(found["tool/action:open:town"])
+        .and_then(|r| r.parts.slot)
+        .expect("a flyout slot");
+    assert_eq!(
+        world.get::<Children>(slot).map(|c| c.to_vec()),
+        Some(vec![found["popover/at:0"]])
+    );
+    let button = world
+        .get::<Rendered>(found["tool/action:open:town"])
+        .map(|r| r.parts.extra[0])
+        .expect("a button");
+    assert_eq!(world.get::<Tip>(button), Some(&Tip("Town".into())));
 }

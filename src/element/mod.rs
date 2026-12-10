@@ -18,11 +18,13 @@
 //!   `action`, else position, so a field keeps its focus and typed text when
 //!   other elements come and go.
 
+#[cfg(feature = "lua")]
+pub mod lua;
 pub mod props;
 mod render;
 mod widgets;
 
-pub use props::{ButtonVariant, Props};
+pub use props::{ButtonVariant, Commit, Props};
 pub use render::*;
 
 /// Registers the kit's own kinds (popover, section, row, strip, button,
@@ -120,11 +122,13 @@ pub fn gallery() -> Element {
             min: Some(4.0),
             max: None,
             unit: None,
+            ..Default::default()
         }),
         Element::of(props::Text {
             label: "Name".into(),
             bind: "name".into(),
             value: "Old town".into(),
+            ..Default::default()
         }),
         Element::of(props::Toggle {
             label: "Sidewalks".into(),
@@ -150,12 +154,17 @@ pub fn gallery() -> Element {
                 label: "Road".into(),
                 action: "road".into(),
                 on: true,
-            }),
+                menu: true,
+            })
+            .child(Element::of(props::Popover {
+                title: Some("Road".into()),
+                icon: None,
+            })),
             Element::of(props::Tool {
                 icon: "house".into(),
                 label: "Houses".into(),
                 action: "houses".into(),
-                on: false,
+                ..Default::default()
             }),
         ]),
         Element::of(props::Hint {

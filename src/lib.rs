@@ -70,9 +70,10 @@ impl Plugin for SlopkitPlugin {
             .add_systems(Update, text_field::style_cursors)
             .add_systems(PostUpdate, (paint, paint_sliders));
         app.init_resource::<element::Widgets>()
+            .init_resource::<element::ImageIcons>()
             .add_message::<element::ElementEvent>()
             .add_observer(element::on_activate)
-            .add_systems(Update, element::edits)
+            .add_systems(Update, (element::edits, element::commits))
             .add_systems(PostUpdate, element::draw.before(paint));
         element::register_builtin(app);
         color_input::plugin(app);

@@ -76,17 +76,33 @@ pub struct Button {
 }
 kind!(Button, "button");
 
-/// A tool: an icon with its name under it, lit when `on`.
+/// A tool button: an icon, named on hover, lit when `on`. Its children, if
+/// any, are its flyout, shown to its right.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Tool {
-    /// A kit icon name ([`crate::Icon::named`]).
+    /// A kit icon name ([`crate::Icon::named`]) or an image the host named
+    /// in [`crate::element::ImageIcons`].
     pub icon: String,
     pub label: String,
     pub action: String,
     #[serde(default)]
     pub on: bool,
+    /// Marks a tool that opens a flyout (a small corner triangle).
+    #[serde(default)]
+    pub menu: bool,
 }
 kind!(Tool, "tool");
+
+/// When a field reports what was typed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Commit {
+    /// Each valid value as it is typed: settings.
+    #[default]
+    Typing,
+    /// On Enter or when the field loses focus: edits that are undone one by one.
+    Enter,
+}
 
 /// A labelled number box; edits send numbers to `bind`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -101,6 +117,8 @@ pub struct Number {
     /// Shown after the label: "m", "°".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,
+    #[serde(default)]
+    pub commit: Commit,
 }
 kind!(Number, "number");
 
@@ -111,6 +129,8 @@ pub struct Text {
     pub bind: String,
     #[serde(default)]
     pub value: String,
+    #[serde(default)]
+    pub commit: Commit,
 }
 kind!(Text, "text");
 

@@ -50,9 +50,15 @@ impl Widget for ButtonWidget {
                     ))
                     .id(),
             );
-            if icon_only {
-                cx.commands.entity(node).insert(Tip(p.label.clone()));
-            }
+        }
+        // Named on hover: the tip, or an icon button's label; never blank.
+        let tip = p
+            .tip
+            .clone()
+            .or_else(|| icon_only.then(|| p.label.clone()))
+            .filter(|tip| !tip.is_empty());
+        if let Some(tip) = tip {
+            cx.commands.entity(node).insert(Tip(tip));
         }
         if !p.label.is_empty() {
             let look = Look {

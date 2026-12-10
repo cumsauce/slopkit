@@ -192,3 +192,24 @@ fn a_tree_row_keeps_the_arrow_gutter() {
         assert_eq!(left(&mut app, action), Some(Val::Px(px)), "{action}");
     }
 }
+
+#[test]
+fn an_empty_luau_table_reads_as_an_empty_list() {
+    let dialog: props::Dialog = serde_json::from_value(json!({
+        "title": "Settings", "close": "close", "pages": {}, "secondary": {}
+    }))
+    .expect("an empty object is an empty list");
+    assert!(dialog.pages.is_empty() && dialog.secondary.is_empty());
+    let choice: props::Choice = serde_json::from_value(json!({
+        "label": "L", "bind": "b", "value": "", "options": {}, "labels": {}
+    }))
+    .expect("choice");
+    assert!(choice.options.is_empty());
+    assert_eq!(choice.labels, Some(Vec::new()));
+    assert!(
+        serde_json::from_value::<props::Choice>(json!({
+            "label": "L", "bind": "b", "value": "", "options": { "a": 1 }
+        }))
+        .is_err()
+    );
+}

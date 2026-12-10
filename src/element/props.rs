@@ -97,6 +97,9 @@ pub struct Button {
     /// menu. None when false or missing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checked: Option<bool>,
+    /// What the button is named on hover; an icon button's label if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tip: Option<String>,
 }
 kind!(Button, "button");
 
@@ -174,10 +177,15 @@ pub struct Choice {
     pub label: String,
     pub bind: String,
     pub value: String,
+    #[serde(deserialize_with = "list")]
     pub options: Vec<String>,
     /// What each option shows, in the same order; the options themselves
     /// where missing.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "some_list",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub labels: Option<Vec<String>>,
 }
 kind!(Choice, "choice");
@@ -216,9 +224,14 @@ kind!(Color, "color");
 pub struct Vector {
     pub label: String,
     pub bind: String,
+    #[serde(deserialize_with = "list")]
     pub value: Vec<f64>,
     /// A short name per box ("U", "V"); coloured X, Y, Z, W if missing.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "some_list",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub labels: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min: Option<f64>,
@@ -467,6 +480,29 @@ fn whole<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
     Ok(n.rem_euclid(4_294_967_296.0) as u32)
 }
 
+/// A list, or an empty table: Luau has one table type, so an empty list
+/// arrives as an empty object.
+fn list<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Vec<T>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Listed<T> {
+        List(Vec<T>),
+        Empty(std::collections::BTreeMap<String, serde::de::IgnoredAny>),
+    }
+    match Listed::deserialize(d)? {
+        Listed::List(list) => Ok(list),
+        Listed::Empty(map) if map.is_empty() => Ok(Vec::new()),
+        Listed::Empty(_) => Err(serde::de::Error::custom("expected a list")),
+    }
+}
+
+/// [`list`] for a list that may be missing.
+fn some_list<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<Vec<T>>, D::Error> {
+    list(d).map(Some)
+}
+
 /// A button of a dialog: what it says and the action it sends.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct DialogAction {
@@ -500,13 +536,21 @@ pub struct Dialog {
     pub title: String,
     pub close: String,
     /// Page buttons down the left; none leaves the body the whole width.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "list",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub pages: Vec<DialogPage>,
     /// The main button, bottom right.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub primary: Option<DialogAction>,
     /// Buttons bottom left; more than one go in a "More" menu.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "list",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub secondary: Vec<DialogAction>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ask: Option<DialogAsk>,

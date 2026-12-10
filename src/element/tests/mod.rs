@@ -101,7 +101,7 @@ fn every_builtin_kind_draws_and_has_a_schema() {
     let schemas = widgets.schemas();
     for kind in [
         "popover", "section", "row", "strip", "button", "tool", "number", "text", "toggle",
-        "choice", "note", "hint", "label", "spacer", "list", "item", "dialog",
+        "choice", "note", "hint", "label", "spacer", "list", "item", "dialog", "avatar",
     ] {
         assert!(schemas.contains_key(kind), "no schema for {kind}");
     }
@@ -900,3 +900,5 @@ fn a_dialog_sends_close_from_its_backdrop_and_escape() {
         }]
     );
 }
+
+mod text;

@@ -7,6 +7,7 @@ use bevy::ui_widgets::Button as Pressable;
 
 use super::props::{self, LabelSize, LabelTone};
 use super::render::{Cx, ElementEvent, OnAction, Parts, Tip, Widget, Widgets};
+use super::text::{Look, icon, key_text};
 use super::widgets::column;
 use crate::{
     ACCENT, BAD, DIM, FAINT, FG, FIELD, Face, Icon, Ink, Kind, ON_ACCENT, OVERLAY, RADIUS, Ui,
@@ -33,29 +34,9 @@ fn words(cx: &mut Cx, text: &str, face: Face, px: f32, color: Color) -> Entity {
         .id()
 }
 
-/// A kit icon, or an image the host named (drawn as is, a little larger).
-fn icon(cx: &mut Cx, name: &str, size: f32) -> Entity {
-    let kit = Icon::named(name).is_some();
-    let image = cx.icon_named(name);
-    let size = if kit { size } else { size + 4.0 };
-    cx.commands
-        .spawn((
-            ImageNode::new(image),
-            Node {
-                width: Val::Px(size),
-                height: Val::Px(size),
-                flex_shrink: 0.0,
-                ..default()
-            },
-            if kit { Ink::Icon } else { Ink::Fixed },
-            Pickable::IGNORE,
-        ))
-        .id()
-}
-
 /// A square icon-sized button sending `action`, named on hover.
 fn icon_button(cx: &mut Cx, kind: Kind, name: &str, label: &str, action: Option<&str>) -> Entity {
-    let glyph = icon(cx, name, 16.0);
+    let glyph = icon(cx, name, 16.0, None);
     let button = cx
         .commands
         .spawn(piece(kind))
@@ -102,26 +83,36 @@ impl Widget for LabelWidget {
             LabelTone::Bad => BAD,
             LabelTone::Accent => ACCENT,
         };
-        let node = cx
-            .commands
-            .spawn((
-                Text::new(p.text.clone()),
-                font_at(face, px),
-                TextColor(color),
-                if p.wrap {
-                    TextLayout::default()
-                } else {
-                    TextLayout::no_wrap()
-                },
-            ))
-            .id();
+        let text = key_text(
+            cx,
+            &p.text,
+            Look {
+                wrap: p.wrap,
+                ..Look::new(face, px, color)
+            },
+        );
         if !p.wrap {
-            cx.commands.entity(node).insert(Node {
+            cx.commands.entity(text).insert(Node {
                 min_width: Val::Px(0.0),
                 overflow: Overflow::clip_x(),
                 ..default()
             });
         }
+        let Some(name) = &p.icon else {
+            return Parts::leaf(text);
+        };
+        let glyph = icon(cx, name, p.icon_size.unwrap_or(16.0), Some(color));
+        let node = cx
+            .commands
+            .spawn(Node {
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(6.0),
+                min_width: Val::Px(0.0),
+                ..default()
+            })
+            .add_children(&[glyph, text])
+            .id();
         Parts::leaf(node)
     }
 }
@@ -258,19 +249,25 @@ impl Widget for ListWidget {
         }
         let node = cx
             .commands
-            .spawn((
-                Node {
-                    border: UiRect::all(Val::Px(1.0)),
-                    border_radius: BorderRadius::all(Val::Px(6.0)),
-                    overflow: Overflow::clip(),
-                    flex_shrink: 0.0,
-                    ..column(0.0)
-                },
-                BorderColor::all(FIELD),
-                BackgroundColor(OVERLAY),
-            ))
+            .spawn(Node {
+                overflow: Overflow::clip(),
+                flex_shrink: 0.0,
+                ..column(0.0)
+            })
             .add_children(&parts)
             .id();
+        if p.frame {
+            cx.commands
+                .entity(node)
+                .insert((BorderColor::all(FIELD), BackgroundColor(OVERLAY)));
+            cx.commands
+                .entity(node)
+                .entry::<Node>()
+                .and_modify(|mut n| {
+                    n.border = UiRect::all(Val::Px(1.0));
+                    n.border_radius = BorderRadius::all(Val::Px(6.0));
+                });
+        }
         if let Some(drop) = &p.drop {
             drop_target(cx, node, drop);
         }
@@ -288,7 +285,7 @@ impl Widget for ItemWidget {
         let depth = p.depth.max(0.0) as f32;
         // Fold arrows hang in the margin, so in a tree the icons at one
         // level line up with or without one. A plain list row has neither.
-        let tree = p.fold.is_some() || depth > 0.0 || p.guide;
+        let tree = p.tree || p.fold.is_some() || depth > 0.0 || p.guide;
         let left = match (tree, p.fold.is_some()) {
             (false, _) => 6.0,
             (true, true) => depth * 12.0,
@@ -382,7 +379,7 @@ impl Widget for ItemWidget {
             inside.push(checkbox(cx, on, p.check_action.as_deref()));
         }
         if let Some(name) = &p.icon {
-            inside.push(icon(cx, name, 16.0));
+            inside.push(icon(cx, name, 16.0, None));
         }
         let label = words(
             cx,

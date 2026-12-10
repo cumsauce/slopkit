@@ -64,11 +64,14 @@ pub enum ButtonVariant {
     Primary,
     /// A left-aligned entry in a popover or menu.
     Menu,
+    /// A tab of a tab bar; `on` marks the open tab.
+    Tab,
 }
 
 /// A button that sends its `action`. With `menu`, it opens its children
 /// (menu buttons, usually) below it instead, and a choice among them closes
-/// the menu.
+/// the menu. The Mac key symbols ⌘ and ⇧ in its label and shortcut are
+/// drawn as icons.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Button {
     #[serde(default)]
@@ -85,6 +88,13 @@ pub struct Button {
     pub on: bool,
     #[serde(default)]
     pub menu: bool,
+    /// Faint key text at the right end ("⇧⌘E"), as a menu entry shows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shortcut: Option<String>,
+    /// A check mark at the right end when true: the selected entry of a
+    /// menu. None when false or missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked: Option<bool>,
 }
 kind!(Button, "button");
 
@@ -274,7 +284,8 @@ fn yes() -> bool {
     true
 }
 
-/// Plain text.
+/// Plain text, with an optional icon before it. The Mac key symbols ⌘ and
+/// ⇧ in it are drawn as icons (such a line does not wrap).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Label {
     pub text: String,
@@ -285,6 +296,13 @@ pub struct Label {
     /// Wraps at its container's width (default); else one clipped line.
     #[serde(default = "yes")]
     pub wrap: bool,
+    /// A kit icon name ([`crate::Icon::named`]) or an image the host named
+    /// in [`crate::element::ImageIcons`], drawn before the text in its tone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// The icon's size in px; 16 if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_size: Option<f32>,
 }
 kind!(Label, "label");
 
@@ -295,6 +313,8 @@ impl Default for Label {
             tone: LabelTone::default(),
             size: LabelSize::default(),
             wrap: true,
+            icon: None,
+            icon_size: None,
         }
     }
 }
@@ -306,7 +326,7 @@ kind!(Spacer, "spacer");
 
 /// A bordered, scrolling box of rows (`item`s, its children), with an add
 /// and a remove button under it when `add` is given.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct List {
     /// Shown when there are no rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -324,8 +344,25 @@ pub struct List {
     /// the target in the `Drop` event.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drop: Option<String>,
+    /// Drawn in a bordered box (default); false sets the rows straight in
+    /// the panel, with no border or background.
+    #[serde(default = "yes")]
+    pub frame: bool,
 }
 kind!(List, "list");
+
+impl Default for List {
+    fn default() -> Self {
+        List {
+            empty: None,
+            max_height: None,
+            add: None,
+            remove: None,
+            drop: None,
+            frame: true,
+        }
+    }
+}
 
 /// One selectable row of a list or tree. Set `key` for its identity.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -382,8 +419,47 @@ pub struct Item {
     /// `Drop` event.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drop: Option<String>,
+    /// A row of a tree: without a fold arrow it keeps the arrow's 20 px
+    /// gutter even at depth 0, so rows line up with or without arrows.
+    /// (Rows with a fold, a depth or a guide are tree rows anyway.)
+    #[serde(default)]
+    pub tree: bool,
 }
 kind!(Item, "item");
+
+/// A person's round badge: initials on a colour picked by `seed`, ringed
+/// in the accent when `on` (being followed, say).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Avatar {
+    /// Shown upper-cased: one or two letters.
+    pub initials: String,
+    /// Sent when the avatar is clicked; not a button if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+    /// Ringed in the accent colour.
+    #[serde(default)]
+    pub on: bool,
+    /// Picks the avatar's colour from a fixed palette of five (`seed % 5`),
+    /// so one person keeps one colour. A whole number.
+    #[serde(default, deserialize_with = "whole")]
+    pub seed: u32,
+    /// The person's name, shown on hover.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+kind!(Avatar, "avatar");
+
+/// A whole number that may arrive as a float (Luau has only floats),
+/// wrapped into `u32`.
+fn whole<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
+    let n = f64::deserialize(d)?;
+    if !n.is_finite() || n.fract() != 0.0 {
+        return Err(serde::de::Error::custom(format!(
+            "expected a whole number, found {n}"
+        )));
+    }
+    Ok(n.rem_euclid(4_294_967_296.0) as u32)
+}
 
 /// A button of a dialog: what it says and the action it sends.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]

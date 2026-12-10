@@ -18,24 +18,28 @@
 //!   `action`, else position, so a field keeps its focus and typed text when
 //!   other elements come and go.
 
+mod button;
 mod dialog;
 mod lists;
 #[cfg(feature = "lua")]
 pub mod lua;
+mod people;
 pub mod props;
 mod render;
+mod text;
 mod widgets;
 
 pub use dialog::DialogClose;
 pub(crate) use dialog::escape_dialogs;
 pub use lists::{DragPayload, DropTarget, ListEmpty, Scrolls};
 pub(crate) use lists::{drag_off, drag_over, dropped, scroll_areas, show_empty};
+pub use people::{AVATAR_COLORS, avatar_color};
 pub use props::{ButtonVariant, Commit, LabelSize, LabelTone, Props};
 pub use render::*;
 
 /// Registers the kit's own kinds (popover, section, row, strip, button,
 /// tool, number, text, toggle, choice, slider, color, vector, divider, note,
-/// hint, label, spacer, list, item, dialog).
+/// hint, label, spacer, list, item, dialog, avatar).
 pub(crate) fn register_builtin(app: &mut bevy::prelude::App) {
     let mut widgets = app.world_mut().get_resource_or_init::<Widgets>();
     widgets::register(&mut widgets);
@@ -132,6 +136,37 @@ pub fn gallery() -> Element {
             variant: ButtonVariant::Menu,
             ..Default::default()
         }),
+        Element::of(props::Button {
+            label: "Grid".into(),
+            action: "grid".into(),
+            variant: ButtonVariant::Menu,
+            shortcut: Some("⇧⌘G".into()),
+            checked: Some(true),
+            ..Default::default()
+        }),
+        Element::of(props::Row {}).children([
+            Element::of(props::Button {
+                label: "World".into(),
+                action: "tab:world".into(),
+                variant: ButtonVariant::Tab,
+                on: true,
+                ..Default::default()
+            }),
+            Element::of(props::Button {
+                label: "Assets".into(),
+                action: "tab:assets".into(),
+                variant: ButtonVariant::Tab,
+                ..Default::default()
+            }),
+            Element::of(props::Spacer {}),
+            Element::of(props::Avatar {
+                initials: "AL".into(),
+                action: Some("follow:ada".into()),
+                on: true,
+                seed: 3,
+                label: Some("Ada Lovelace".into()),
+            }),
+        ]),
         Element::of(props::Number {
             label: "Spacing (m)".into(),
             bind: "spacing".into(),
@@ -221,6 +256,8 @@ pub fn gallery() -> Element {
                 tone: props::LabelTone::Fg,
                 size: props::LabelSize::Title,
                 wrap: false,
+                icon: Some("house".into()),
+                icon_size: Some(18.0),
             }),
             Element::of(props::Spacer {}),
             Element::of(props::Label {
@@ -228,12 +265,40 @@ pub fn gallery() -> Element {
                 ..Default::default()
             }),
         ]),
+        Element::of(props::Label {
+            text: "Press ⌘ K to search".into(),
+            tone: props::LabelTone::Faint,
+            ..Default::default()
+        }),
+        Element::of(props::List {
+            frame: false,
+            ..Default::default()
+        })
+        .children([
+            Element::of(props::Item {
+                label: "Map".into(),
+                action: "select:map".into(),
+                icon: Some("folder_open".into()),
+                fold: Some(true),
+                ..Default::default()
+            })
+            .key("o:map"),
+            Element::of(props::Item {
+                label: "Sun".into(),
+                action: "select:sun".into(),
+                icon: Some("sun".into()),
+                tree: true,
+                ..Default::default()
+            })
+            .key("o:sun"),
+        ]),
         Element::of(props::List {
             empty: Some("No groups".into()),
             max_height: Some(190.0),
             add: Some("add".into()),
             remove: None,
             drop: Some("group:".into()),
+            frame: true,
         })
         .children([
             Element::of(props::Item {

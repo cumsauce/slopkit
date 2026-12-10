@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use bevy::ui_widgets::Button as Pressable;
 use serde_json::Value;
 
-use super::props::{self, ButtonVariant};
+use super::props;
 use super::render::{
     Cx, Dropdown, DropdownList, OnAction, OnColor, OnEdit, OnPress, OnSlide, Parts, Tip, Widget,
     Widgets, show_number,
@@ -19,7 +19,7 @@ pub(crate) fn register(widgets: &mut Widgets) {
     widgets.register::<SectionWidget>();
     widgets.register::<RowWidget>();
     widgets.register::<StripWidget>();
-    widgets.register::<ButtonWidget>();
+    super::button::register(widgets);
     widgets.register::<ToolWidget>();
     widgets.register::<NumberWidget>();
     widgets.register::<TextWidget>();
@@ -33,6 +33,7 @@ pub(crate) fn register(widgets: &mut Widgets) {
     widgets.register::<HintWidget>();
     super::lists::register(widgets);
     super::dialog::register(widgets);
+    super::people::register(widgets);
 }
 
 pub(super) fn column(gap: f32) -> Node {
@@ -262,99 +263,6 @@ impl Widget for StripWidget {
             .add_children(&parts)
             .id();
         Parts::container(node, body)
-    }
-}
-
-struct ButtonWidget;
-impl Widget for ButtonWidget {
-    type Props = props::Button;
-    fn spawn(p: &props::Button, cx: &mut Cx) -> Parts {
-        let icon_only = p.label.is_empty() && p.icon.is_some();
-        let kind = match p.variant {
-            _ if icon_only => Kind::IconButton,
-            ButtonVariant::Button => Kind::Button,
-            ButtonVariant::Primary => Kind::Primary,
-            ButtonVariant::Menu => Kind::Row,
-        };
-        let node = cx
-            .commands
-            .spawn(button(kind, p.label.clone()))
-            .insert(Ui::new(kind).on(p.on))
-            .id();
-        if let Some(name) = &p.icon {
-            let image = cx.icon_named(name);
-            let icon = cx
-                .commands
-                .spawn((
-                    ImageNode::new(image),
-                    Node {
-                        width: Val::Px(16.0),
-                        height: Val::Px(16.0),
-                        ..default()
-                    },
-                    Ink::Icon,
-                    Pickable::IGNORE,
-                ))
-                .id();
-            cx.commands.entity(node).insert_children(0, &[icon]);
-            if icon_only {
-                cx.commands.entity(node).insert(Tip(p.label.clone()));
-            }
-        }
-        if p.variant == ButtonVariant::Menu {
-            cx.commands.entity(node).insert(Node {
-                flex_direction: FlexDirection::Row,
-                justify_content: JustifyContent::FlexStart,
-                align_items: AlignItems::Center,
-                column_gap: Val::Px(GAP),
-                min_height: Val::Px(28.0),
-                padding: UiRect::horizontal(Val::Px(8.0)),
-                border_radius: BorderRadius::all(Val::Px(RADIUS)),
-                ..default()
-            });
-        } else if !icon_only {
-            cx.commands
-                .entity(node)
-                .entry::<Node>()
-                .and_modify(|mut n| n.justify_content = JustifyContent::Center);
-        }
-        if !p.menu {
-            cx.commands.entity(node).insert(OnAction {
-                root: cx.root,
-                action: p.action.clone(),
-            });
-            return Parts::leaf(node);
-        }
-        // A menu: the children, in a list under the button.
-        let list = dropdown_list(cx, 0.0);
-        cx.commands.entity(node).insert(Dropdown { popup: list });
-        let anchor = cx
-            .commands
-            .spawn(column(0.0))
-            .add_children(&[node, list])
-            .id();
-        Parts {
-            extra: vec![node],
-            ..Parts::container(anchor, list)
-        }
-    }
-
-    fn update(p: &props::Button, old: &props::Button, parts: &Parts, cx: &mut Cx) -> bool {
-        // Pressing in or out is the common change.
-        if (props::Button {
-            on: p.on,
-            ..old.clone()
-        }) != *p
-            || p.menu
-        {
-            return false;
-        }
-        let on = p.on;
-        cx.commands
-            .entity(parts.node)
-            .entry::<Ui>()
-            .and_modify(move |mut ui| ui.on = on);
-        true
     }
 }
 

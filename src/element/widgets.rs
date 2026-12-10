@@ -170,9 +170,22 @@ struct SectionWidget;
 impl Widget for SectionWidget {
     type Props = props::Section;
     fn spawn(p: &props::Section, cx: &mut Cx) -> Parts {
+        // A long title (an object's name) wraps inside the panel, breaking
+        // within a word when it has to, rather than running past its edge.
         let mut heading = vec![
             cx.commands
-                .spawn(text_in(Type::Caption, &p.title, crate::FAINT))
+                .spawn(text_wrap_in(Type::Caption, &p.title, crate::FAINT))
+                .insert((
+                    TextLayout {
+                        linebreak: LineBreak::WordOrCharacter,
+                        ..default()
+                    },
+                    Node {
+                        flex_shrink: 1.0,
+                        min_width: Val::Px(0.0),
+                        ..default()
+                    },
+                ))
                 .id(),
         ];
         if let Some(meta) = &p.meta {
@@ -266,7 +279,11 @@ impl Widget for StripWidget {
     }
 }
 
-/// A list that opens under its anchor (closed at first), above the rest.
+/// The tallest a dropdown list grows before it scrolls, px.
+const DROPDOWN_HEIGHT: f32 = 320.0;
+
+/// A list that opens under its anchor (closed at first), above the rest. It
+/// is not cut by the panel it sits in, and scrolls when long.
 pub(super) fn dropdown_list(cx: &mut Cx, min_width: f32) -> Entity {
     cx.commands
         .spawn((
@@ -278,6 +295,9 @@ pub(super) fn dropdown_list(cx: &mut Cx, min_width: f32) -> Entity {
                 left: Val::Px(0.0),
                 margin: UiRect::top(Val::Px(4.0)),
                 min_width: Val::Px(min_width.max(156.0)),
+                // A long list (a material library) scrolls.
+                max_height: Val::Px(DROPDOWN_HEIGHT),
+                overflow: Overflow::scroll_y(),
                 padding: UiRect::all(Val::Px(4.0)),
                 border: UiRect::all(Val::Px(1.0)),
                 border_radius: BorderRadius::all(Val::Px(6.0)),
@@ -286,7 +306,11 @@ pub(super) fn dropdown_list(cx: &mut Cx, min_width: f32) -> Entity {
             BackgroundColor(RAISE),
             BorderColor::all(FIELD),
             overlay_shadow(),
+            // Above every panel, and not cut by the one that holds it.
             GlobalZIndex(20),
+            OverrideClip,
+            ScrollPosition::default(),
+            super::lists::Scrolls,
         ))
         .id()
 }
@@ -364,6 +388,7 @@ impl Widget for ToolWidget {
                     ..default()
                 },
                 GlobalZIndex(10),
+                OverrideClip,
             ))
             .id();
         parts.push(slot);

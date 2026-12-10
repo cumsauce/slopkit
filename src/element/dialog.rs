@@ -364,6 +364,7 @@ impl Widget for DialogWidget {
                     ..default()
                 },
                 GlobalZIndex(20),
+                OverrideClip,
                 Pickable::IGNORE,
                 DialogClose {
                     root: cx.root,

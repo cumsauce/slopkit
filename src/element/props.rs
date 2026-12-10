@@ -45,12 +45,15 @@ kind!(Section, "section");
 pub struct Row {}
 kind!(Row, "row");
 
-/// A named row of tools on a floating panel, the label leading it; or a
-/// column, with `vertical`, the label over it.
+/// Children stacked top to bottom, close together.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Column {}
+kind!(Column, "column");
+
+/// A row of tools on a floating panel, or a column with `vertical`. Tools
+/// are named by their tooltips; a strip has no label.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Strip {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub label: Option<String>,
     /// A column of tools rather than a row.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub vertical: bool,

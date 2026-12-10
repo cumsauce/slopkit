@@ -91,7 +91,7 @@ fn identity_is_key_then_bind_then_action_then_position() {
         ..default()
     });
     assert_eq!(run.identity(3), "action:run");
-    assert_eq!(Element::of(props::Row {}).identity(3), "at:3");
+    assert_eq!(Element::of(props::Row::default()).identity(3), "at:3");
 }
 
 #[test]

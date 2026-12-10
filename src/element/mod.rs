@@ -144,7 +144,7 @@ pub fn gallery() -> Element {
             checked: Some(true),
             ..Default::default()
         }),
-        Element::of(props::Row {}).children([
+        Element::of(props::Row::default()).children([
             Element::of(props::Button {
                 label: "World".into(),
                 action: "tab:world".into(),
@@ -215,7 +215,7 @@ pub fn gallery() -> Element {
         .child(Element::of(props::Note {
             text: "Lots follow the blocks.".into(),
         })),
-        Element::of(props::Row {}).children([
+        Element::of(props::Row::default()).children([
             Element::of(props::Tool {
                 icon: "route".into(),
                 label: "Road".into(),
@@ -251,7 +251,7 @@ pub fn gallery() -> Element {
             variant: ButtonVariant::Primary,
             ..Default::default()
         }),
-        Element::of(props::Row {}).children([
+        Element::of(props::Row::default()).children([
             Element::of(props::Label {
                 text: "Lots".into(),
                 tone: props::LabelTone::Fg,

@@ -18,6 +18,7 @@ pub(crate) fn register(widgets: &mut Widgets) {
     widgets.register::<PopoverWidget>();
     widgets.register::<SectionWidget>();
     widgets.register::<RowWidget>();
+    widgets.register::<ColumnWidget>();
     widgets.register::<StripWidget>();
     super::button::register(widgets);
     widgets.register::<ToolWidget>();
@@ -247,44 +248,27 @@ impl Widget for RowWidget {
     }
 }
 
+struct ColumnWidget;
+impl Widget for ColumnWidget {
+    type Props = props::Column;
+    fn spawn(_: &props::Column, cx: &mut Cx) -> Parts {
+        let node = cx
+            .commands
+            .spawn(Node {
+                align_items: AlignItems::Center,
+                ..column(4.0)
+            })
+            .id();
+        Parts::container(node, node)
+    }
+}
+
 struct StripWidget;
 impl Widget for StripWidget {
     type Props = props::Strip;
     fn spawn(p: &props::Strip, cx: &mut Cx) -> Parts {
-        let body = cx
-            .commands
-            .spawn(Node {
-                align_items: AlignItems::Center,
-                ..if p.vertical { column(2.0) } else { row(2.0) }
-            })
-            .id();
-        let mut parts = Vec::new();
-        if let Some(label) = &p.label {
-            parts.push(
-                cx.commands
-                    .spawn((
-                        Text::new(label.clone()),
-                        font_at(Face::Regular, 9.0),
-                        TextColor(DIM),
-                        if p.vertical {
-                            TextLayout::justify(Justify::Center)
-                        } else {
-                            TextLayout::default()
-                        },
-                        Node {
-                            margin: if p.vertical {
-                                UiRect::ZERO
-                            } else {
-                                UiRect::horizontal(Val::Px(4.0))
-                            },
-                            ..default()
-                        },
-                    ))
-                    .id(),
-            );
-        }
-        parts.push(body);
-        // A row (or column) of tools on its own floating panel.
+        // A row (or column) of tools on its own floating panel; each tool is
+        // named by its tooltip.
         let node = cx
             .commands
             .spawn((
@@ -299,9 +283,8 @@ impl Widget for StripWidget {
                 BackgroundColor(OVERLAY),
                 overlay_shadow(),
             ))
-            .add_children(&parts)
             .id();
-        Parts::container(node, body)
+        Parts::container(node, node)
     }
 }
 

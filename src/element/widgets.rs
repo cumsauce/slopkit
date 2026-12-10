@@ -812,7 +812,21 @@ struct DividerWidget;
 impl Widget for DividerWidget {
     type Props = props::Divider;
     fn spawn(p: &props::Divider, cx: &mut Cx) -> Parts {
-        Parts::leaf(cx.commands.spawn(crate::divider(p.vertical)).id())
+        let line = cx.commands.spawn(crate::divider(p.vertical)).id();
+        if p.vertical {
+            // A row seldom has a set height, so 100% of it is nothing:
+            // stretch to the row instead.
+            cx.commands
+                .entity(line)
+                .entry::<Node>()
+                .and_modify(|mut n| {
+                    n.height = Val::Auto;
+                    n.min_height = Val::Px(16.0);
+                    n.align_self = AlignSelf::Stretch;
+                    n.margin = UiRect::vertical(Val::Px(4.0));
+                });
+        }
+        Parts::leaf(line)
     }
 }
 

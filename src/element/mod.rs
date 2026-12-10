@@ -34,6 +34,15 @@ pub(crate) fn register_builtin(app: &mut bevy::prelude::App) {
     widgets::register(&mut widgets);
 }
 
+impl Widgets {
+    /// The kit's own kinds, without an app: for documentation and checks.
+    pub fn builtin() -> Self {
+        let mut widgets = Self::default();
+        widgets::register(&mut widgets);
+        widgets
+    }
+}
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 

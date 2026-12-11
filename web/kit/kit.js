@@ -16,9 +16,13 @@
   const tip = text => (text ? ` data-tip="${esc(text)}"` : '');
 
   const kinds = {
+    // PROPOSED: fold (open or not) and action (on clicking the header) make a section collapsible.
     section: (p, h) => {
-      const n = el(`<section class="k-section"><header><b>${esc(p.title)}</b>${p.meta ? `<span>${esc(p.meta)}</span>` : ''}</header><div class="k-body"></div></section>`);
-      fill(n.lastChild, p.children, h); return n;
+      const folds = p.fold != null;
+      const n = el(`<section class="k-section ${folds ? 'folds' : ''} ${p.fold === false ? 'closed' : ''}"><header>${folds ? `<span class="k-fold ${p.fold ? 'open' : ''}">${ic('chevron-right')}</span>` : ''}<b>${esc(p.title)}</b>${p.meta ? `<span>${esc(p.meta)}</span>` : ''}</header><div class="k-body"></div></section>`);
+      if (folds && p.action) n.firstChild.addEventListener('click', () => h.action(p.action));
+      if (p.fold !== false) fill(n.lastChild, p.children, h);
+      return n;
     },
     row: (p, h) => fill(el('<div class="k-row"></div>'), p.children, h),
     column: (p, h) => fill(el('<div class="k-column"></div>'), p.children, h),
@@ -169,7 +173,7 @@
 
   // ---------- timeline, lane, clip (PROPOSED) ----------
   // timeline: key, frames, fps, frame, bind (the playhead), extent (frames shown); children: lanes.
-  // lane: label, icon; children: clips.
+  // lane: label, icon, selected, action (on clicking its label); children: clips.
   // clip: one thing on a lane, drawn by one function whatever its variant.
   //   variant: span (start to end, with a label; `edges` to trim) | key (a diamond at start) |
   //   tick (a thin mark at start: a point in data, such as an event) | graph (numbers over time
@@ -185,8 +189,13 @@
     const lanes = p.children.filter(c => c.type === 'lane');
     lanes.forEach(l => (l.children = l.children || []));
     const extent = p.extent || p.frames;
-    const n = el(`<div class="k-timeline ${p.bare ? 'bare' : ''}" data-key="${esc(p.key)}"><div class="k-lanes-head">${lanes.map(l => `<div class="k-lane-label">${ic(l.icon)}${esc(l.label)}</div>`).join('')}</div><div class="k-scroll"><div class="k-track"></div></div></div>`);
+    const n = el(`<div class="k-timeline ${p.bare ? 'bare' : ''}" data-key="${esc(p.key)}"><div class="k-lanes-head">${lanes.map((l, li) => `<div class="k-lane-label ${l.selected ? 'selected' : ''} ${l.action ? 'pick' : ''}" data-lane="${li}">${ic(l.icon)}${esc(l.label)}</div>`).join('')}</div><div class="k-scroll"><div class="k-track"></div></div></div>`);
     const scroll = n.querySelector('.k-scroll'), track = n.querySelector('.k-track');
+    n.querySelector('.k-lanes-head').addEventListener('click', e => {
+      const label = e.target.closest('[data-lane]');
+      const a = label && lanes[+label.dataset.lane].action;
+      if (a) h.action(a);
+    });
     const ppf = () => (p.bare ? 1 : zoom[p.key] || 0.3);
     const x = f => f * ppf();
     const draw = () => {

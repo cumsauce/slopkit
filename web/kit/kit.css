@@ -26,11 +26,21 @@
 .k-section > header b { font: 600 var(--type-caption) var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); overflow-wrap: anywhere; }
 .k-section > header span { font-size: var(--type-meta); color: var(--faint); }
 .k-section > .k-body { display: flex; flex-direction: column; gap: 6px; }
+/* PROPOSED: a collapsible section. */
+.k-section.folds > header { justify-content: flex-start; cursor: pointer; }
+.k-section.folds > header > span:last-child:not(.k-fold) { margin-left: auto; }
+.k-section.folds > header:hover b { color: var(--dim); }
+.k-section.closed > .k-body { display: none; }
+.k-section > header .k-fold { display: grid; place-items: center; color: var(--faint); margin-left: -2px; }
+.k-section > header .k-fold .k-icon { width: 12px; height: 12px; transition: transform .12s; }
+.k-section > header .k-fold.open .k-icon { transform: rotate(90deg); }
 
 /* label, note, hint */
 .k-label { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--dim); min-width: 0; }
 .k-label.small { font-size: var(--type-meta); }
 .k-label.title { font-size: 16px; font-weight: 600; }
+/* PROPOSED size: mono, for values that change in place (a timecode) and must not shift. */
+.k-label.mono { font: var(--type-mono) var(--mono); font-variant-numeric: tabular-nums; }
 .k-label.fg { color: var(--fg); } .k-label.faint { color: var(--faint); } .k-label.bad { color: var(--bad); } .k-label.accent { color: var(--accent); }
 .k-label.nowrap span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .k-label .k-icon { margin-top: 1px; }
@@ -122,6 +132,9 @@
 .k-timeline { display: grid; grid-template-columns: 112px 1fr; height: 100%; min-height: 0; user-select: none; }
 .k-timeline .k-lanes-head { padding-top: 26px; border-right: 1px solid var(--line); }
 .k-timeline .k-lane-label { height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: var(--type-meta); color: var(--dim); border-bottom: 1px solid var(--line); }
+.k-timeline .k-lane-label.pick { cursor: pointer; }
+.k-timeline .k-lane-label.pick:hover { color: var(--fg); }
+.k-timeline .k-lane-label.selected { color: var(--fg); background: var(--accent-soft); }
 .k-timeline .k-lane-label .k-icon { width: 14px; height: 14px; color: var(--faint); }
 .k-timeline .k-scroll { overflow-x: auto; overflow-y: hidden; position: relative; }
 .k-timeline .k-track { position: relative; height: 100%; }

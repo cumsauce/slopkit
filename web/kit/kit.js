@@ -36,8 +36,19 @@
       const v = p.variant || 'button';
       const cls = !p.label && p.icon ? 'icon' : v;
       const n = el(`<button class="k-button ${cls} ${p.on ? 'on' : ''}"${tip(p.tip || (!p.label ? p.icon : ''))}${p.disabled ? ' disabled' : ''}>${ic(p.icon)}${p.label ? `<span>${esc(p.label)}</span>` : ''}${p.shortcut ? `<span class="k-shortcut">${esc(p.shortcut)}</span>` : ''}${p.checked ? `<span class="k-check">${ic('check')}</span>` : ''}</button>`);
-      n.onclick = () => p.action && h.action(p.action);
-      return n;
+      if (!p.menu) { n.onclick = () => p.action && h.action(p.action); return n; }
+      // A menu, as in the Bevy kit: the children, in a list under the button.
+      const anchor = el('<div class="k-anchor menu"></div>');
+      anchor.appendChild(n);
+      n.onclick = e => {
+        e.stopPropagation();
+        if (anchor.querySelector('.k-dropdown')) { closeMenus(); return; }
+        closeMenus();
+        const list = fill(el('<div class="k-dropdown"></div>'), p.children, h);
+        list.addEventListener('click', () => closeMenus());
+        anchor.appendChild(list);
+      };
+      return anchor;
     },
     // A tool's children are its flyout, under it (or beside it with `beside`), shown while it is on.
     tool: (p, h) => {

@@ -88,6 +88,8 @@
 
 /* choice: a value button that opens a list under it */
 .k-anchor { position: relative; }
+.k-anchor.menu > .k-dropdown { left: 0; right: auto; }
+.k-anchor.menu > .k-button.menu { width: auto; padding: 0 8px; }
 .k-dropdown { position: absolute; z-index: 20; top: 100%; right: 0; margin-top: 4px; min-width: 156px; max-height: 240px; overflow: auto; padding: 4px; border: 1px solid var(--field); border-radius: 6px; background: var(--raise); }
 
 /* vector: label over a row of boxes */

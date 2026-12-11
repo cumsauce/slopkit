@@ -130,4 +130,22 @@ mod tests {
         assert!(eval("return 4").is_err());
         Ok(())
     }
+
+    #[test]
+    fn check_names_each_problem_with_its_path() -> Result<(), String> {
+        let tree = eval(
+            r#"return ui.popover{ title = "T",
+                 ui.button{ label = "ok", action = "a" },
+                 ui.element("dial", {}),
+                 ui.number{ label = "n", bind = "b", valu = 1 } }"#,
+        )?;
+        let widgets = crate::element::Widgets::builtin();
+        let problems = widgets.check(&tree[0]);
+        assert_eq!(problems.len(), 3, "{problems:?}");
+        assert!(problems[0].starts_with("popover > dial[1]: no kind"));
+        assert!(problems[1].starts_with("popover > number[2]: number has no property \"valu\""));
+        let good = eval(r#"return ui.popover{ ui.button{ label = "x", action = "a" } }"#)?;
+        assert!(widgets.check(&good[0]).is_empty());
+        Ok(())
+    }
 }

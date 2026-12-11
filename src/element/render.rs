@@ -169,6 +169,7 @@ struct Registered {
     spawn: SpawnFn,
     update: UpdateFn,
     schema: fn() -> schemars::Schema,
+    check: fn(&Element) -> Result<(), String>,
 }
 
 /// The kinds that can be drawn. The kit registers its own; add more with
@@ -189,6 +190,7 @@ impl Widgets {
                     Ok(W::update(&new, &old, parts, cx))
                 },
                 schema: || schemars::schema_for!(W::Props),
+                check: |element| element.props::<W::Props>().map(|_| ()),
             },
         );
     }
@@ -196,6 +198,36 @@ impl Widgets {
     /// The kinds, by name.
     pub fn kinds(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.0.keys().copied()
+    }
+
+    /// What is wrong with a tree, each problem with its path (`popover > number[1]`): a kind
+    /// that is not registered, a property the kind does not have, one of the wrong type.
+    /// Empty when the tree can be drawn exactly as written.
+    pub fn check(&self, element: &Element) -> Vec<String> {
+        let mut problems = Vec::new();
+        self.check_at(element, &element.kind, &mut problems);
+        problems
+    }
+
+    fn check_at(&self, element: &Element, path: &str, problems: &mut Vec<String>) {
+        match self.0.get(element.kind.as_str()) {
+            None => problems.push(format!("{path}: no kind \"{}\"", element.kind)),
+            Some(registered) => {
+                let schema = (registered.schema)();
+                let known = schema.get("properties").and_then(Value::as_object);
+                for name in element.props.keys() {
+                    if known.is_some_and(|known| !known.contains_key(name)) {
+                        problems.push(format!("{path}: {} has no property \"{name}\"", element.kind));
+                    }
+                }
+                if let Err(error) = (registered.check)(element) {
+                    problems.push(format!("{path}: {error}"));
+                }
+            }
+        }
+        for (i, child) in element.children.iter().enumerate() {
+            self.check_at(child, &format!("{path} > {}[{i}]", child.kind), problems);
+        }
     }
 
     /// Each kind's JSON Schema, for documentation and validation.

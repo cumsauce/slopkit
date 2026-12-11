@@ -31,6 +31,8 @@ jobs:
           cargo run --example web_data
           git diff --exit-code -- web/ || { echo "::error::web/ is stale: run cargo run --example web_data and commit"; exit 1; }
           python3 web/check.py
+          python3 web/luau_types.py
+          git diff --exit-code -- luau/ || { echo "::error::luau/ is stale: run python3 web/luau_types.py and commit"; exit 1; }
       - name: API docs
         run: cargo doc --no-deps
       - name: Assemble the site

@@ -6,7 +6,7 @@ license = "MIT OR Apache-2.0"
 description = "Shared Bevy UI components (tokens, text, icons, controls) on Bevy's headless widgets"
 
 [dependencies]
-bevy = { version = "=0.20.0", default-features = false, features = [
+bevy = { version = "0.20", default-features = false, features = [
     "std", "default_app", "picking", "ui_api", "ui_bevy_render", "bevy_ui_widgets", "png",
 ] }
 mlua = { version = "0.12.3", features = ["luau", "serde"], optional = true }

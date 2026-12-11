@@ -48,6 +48,7 @@ After changing kinds, tokens or icons:
 
 ```bash
 cargo run --example web_data     # gallery.json, kinds.json, icons.json
+python3 web/luau_types.py        # luau/ui.luau, typed from kinds.json
 python3 web/sync_tokens.py       # tokens.css, tokens.json
 python3 web/check.py             # the kit draws every kind and only slopkit's icons
 ```
@@ -57,3 +58,21 @@ To see the kinds as Bevy draws them, `cargo run --example gallery --features win
 
 CI fails when these are stale. To look at the pages locally, serve the repo root (the fonts are
 in `assets/`), e.g. `python3 -m http.server` and open `/web/`.
+
+## Luau
+
+`luau/ui.luau` is the `ui` module (`--!strict`, typed from the kinds' schemas). With the `lua`
+feature, `element::lua::module` loads it; a host can instead copy it next to its scripts and
+`require` it, so a misspelt kind or property, a wrong type or a bad `variant` is an error in
+`luau-analyze` before anything runs:
+
+```lua
+local ui = require("./ui")
+return ui.popover{ title = "Town",
+  ui.number{ label = "Spacing (m)", bind = "town.spacing", value = 24 },
+  ui.button{ label = "Run", action = "run:town", variant = "primary" } }
+```
+
+Named fields are properties and the list part is children (`nil`, `false` skipped, lists spread).
+Which properties each kind takes is in the reference page. The file is generated: change a kind in
+Rust, then run `cargo run --example web_data && python3 web/luau_types.py`; CI fails when it is stale.

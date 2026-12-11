@@ -31,8 +31,26 @@ app.add_plugins(slopkit::SlopkitPlugin);
 A component goes here when two apps can use it. Keep it generic (no app
 types), give it tests, and add it to the list above.
 
-## Designs
+## Web
 
-slopkit holds no HTML prototypes. Each app keeps its own (Modeler's in
-`modeler/design`, which generates its `tokens.css` from this crate's
-`src/lib.rs`).
+`web/` is slopkit in HTML, published to GitHub Pages on every push to main:
+
+- **`web/kit/`**: the element kinds drawn in HTML, with the same names and props, so design
+  mocks (in each app's own repo) are built from the pieces slopkit draws. Mocks load it from
+  `../slopkit/web/kit/` and the tokens from `../slopkit/web/tokens.css`.
+- **Gallery** (`index.html`): `gallery()`, drawn by the kit, plus kinds proposed for slopkit
+  that only the kit has so far.
+- **Reference** (`reference.html`): each kind's properties from its schema, the tokens and the
+  icon names.
+- **API**: `cargo doc`.
+
+After changing kinds, tokens or icons:
+
+```bash
+cargo run --example web_data     # gallery.json, kinds.json, icons.json
+python3 web/sync_tokens.py       # tokens.css, tokens.json
+python3 web/check.py             # the kit draws every kind and only slopkit's icons
+```
+
+CI fails when these are stale. To look at the pages locally, serve the repo root (the fonts are
+in `assets/`), e.g. `python3 -m http.server` and open `/web/`.

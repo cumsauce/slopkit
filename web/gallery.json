@@ -1,0 +1,329 @@
+{
+  "children": [
+    {
+      "action": "avenue",
+      "label": "Avenue",
+      "menu": false,
+      "on": false,
+      "type": "button",
+      "variant": "menu"
+    },
+    {
+      "action": "grid",
+      "checked": true,
+      "label": "Grid",
+      "menu": false,
+      "on": false,
+      "shortcut": "⇧⌘G",
+      "type": "button",
+      "variant": "menu"
+    },
+    {
+      "children": [
+        {
+          "action": "tab:world",
+          "label": "World",
+          "menu": false,
+          "on": true,
+          "type": "button",
+          "variant": "tab"
+        },
+        {
+          "action": "tab:assets",
+          "label": "Assets",
+          "menu": false,
+          "on": false,
+          "type": "button",
+          "variant": "tab"
+        },
+        {
+          "type": "spacer"
+        },
+        {
+          "action": "follow:ada",
+          "initials": "AL",
+          "label": "Ada Lovelace",
+          "on": true,
+          "seed": 3,
+          "type": "avatar"
+        }
+      ],
+      "type": "row"
+    },
+    {
+      "bind": "spacing",
+      "commit": "typing",
+      "label": "Spacing (m)",
+      "min": 4.0,
+      "type": "number",
+      "value": 24.0
+    },
+    {
+      "bind": "name",
+      "commit": "typing",
+      "label": "Name",
+      "type": "text",
+      "value": "Old town"
+    },
+    {
+      "bind": "sidewalks",
+      "label": "Sidewalks",
+      "type": "toggle",
+      "value": true
+    },
+    {
+      "bind": "style",
+      "label": "Style",
+      "options": [
+        "grid",
+        "organic"
+      ],
+      "type": "choice",
+      "value": "grid"
+    },
+    {
+      "bind": "rotation",
+      "label": "Rotation",
+      "max": 180.0,
+      "min": -180.0,
+      "readout": "+30° from noon",
+      "type": "slider",
+      "value": 30.0
+    },
+    {
+      "bind": "color",
+      "label": "Color",
+      "type": "color",
+      "value": [
+        0.30000001192092896,
+        0.5,
+        0.8999999761581421
+      ]
+    },
+    {
+      "children": [
+        {
+          "text": "Lots follow the blocks.",
+          "type": "note"
+        }
+      ],
+      "meta": "12",
+      "title": "Lots",
+      "type": "section"
+    },
+    {
+      "children": [
+        {
+          "action": "road",
+          "children": [
+            {
+              "title": "Road",
+              "type": "popover"
+            }
+          ],
+          "icon": "route",
+          "label": "Road",
+          "menu": true,
+          "on": true,
+          "type": "tool"
+        },
+        {
+          "action": "houses",
+          "icon": "house",
+          "label": "Houses",
+          "menu": false,
+          "on": false,
+          "type": "tool"
+        }
+      ],
+      "type": "row"
+    },
+    {
+      "bind": "position",
+      "commit": "typing",
+      "label": "Position",
+      "type": "vector",
+      "value": [
+        1.0,
+        0.0,
+        -2.5
+      ]
+    },
+    {
+      "type": "divider"
+    },
+    {
+      "text": "Click, or drag from start to end",
+      "type": "hint"
+    },
+    {
+      "action": "run",
+      "label": "Run",
+      "menu": false,
+      "on": false,
+      "type": "button",
+      "variant": "primary"
+    },
+    {
+      "children": [
+        {
+          "icon": "house",
+          "icon_size": 18.0,
+          "size": "title",
+          "text": "Lots",
+          "tone": "fg",
+          "type": "label",
+          "wrap": false
+        },
+        {
+          "type": "spacer"
+        },
+        {
+          "size": "body",
+          "text": "3 of 12",
+          "tone": "dim",
+          "type": "label",
+          "wrap": true
+        }
+      ],
+      "type": "row"
+    },
+    {
+      "size": "body",
+      "text": "Press ⌘ K to search",
+      "tone": "faint",
+      "type": "label",
+      "wrap": true
+    },
+    {
+      "children": [
+        {
+          "action": "select:map",
+          "depth": 0.0,
+          "faint": false,
+          "fold": true,
+          "guide": false,
+          "icon": "folder_open",
+          "key": "o:map",
+          "label": "Map",
+          "selected": false,
+          "tree": false,
+          "type": "item"
+        },
+        {
+          "action": "select:sun",
+          "depth": 0.0,
+          "faint": false,
+          "guide": false,
+          "icon": "sun",
+          "key": "o:sun",
+          "label": "Sun",
+          "selected": false,
+          "tree": true,
+          "type": "item"
+        }
+      ],
+      "frame": false,
+      "type": "list"
+    },
+    {
+      "add": "add",
+      "children": [
+        {
+          "action": "select_group:houses",
+          "depth": 0.0,
+          "drop": "group:houses",
+          "faint": false,
+          "fold": true,
+          "fold_action": "fold:g:houses",
+          "guide": false,
+          "icon": "folder_open",
+          "key": "g:houses",
+          "label": "Houses",
+          "selected": false,
+          "tree": false,
+          "type": "item"
+        },
+        {
+          "action": "select:terrace",
+          "depth": 1.0,
+          "drag": "terrace",
+          "drop": "group:houses",
+          "end_action": "visible:terrace",
+          "end_icon": "eye",
+          "end_label": "Hide Terrace",
+          "faint": false,
+          "guide": true,
+          "icon": "part",
+          "key": "e:terrace",
+          "label": "Terrace",
+          "selected": true,
+          "tree": false,
+          "type": "item"
+        },
+        {
+          "action": "pick:roads",
+          "check": true,
+          "check_action": "use:roads",
+          "depth": 0.0,
+          "faint": true,
+          "guide": false,
+          "key": "roads",
+          "label": "Roads",
+          "meta": "city",
+          "selected": false,
+          "tree": false,
+          "type": "item"
+        }
+      ],
+      "drop": "group:",
+      "empty": "No groups",
+      "frame": true,
+      "max_height": 190.0,
+      "type": "list"
+    },
+    {
+      "children": [
+        {
+          "size": "body",
+          "text": "Settings of this map.",
+          "tone": "dim",
+          "type": "label",
+          "wrap": true
+        }
+      ],
+      "close": "close",
+      "pages": [
+        {
+          "action": "page:project",
+          "label": "Project",
+          "on": true
+        },
+        {
+          "action": "page:plugins",
+          "label": "Plugins",
+          "on": false
+        }
+      ],
+      "primary": {
+        "action": "close",
+        "label": "Done"
+      },
+      "secondary": [
+        {
+          "action": "export",
+          "label": "Export"
+        },
+        {
+          "action": "reset",
+          "label": "Reset"
+        }
+      ],
+      "title": "Settings",
+      "type": "dialog"
+    }
+  ],
+  "icon": "house",
+  "title": "Town",
+  "type": "popover"
+}

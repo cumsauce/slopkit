@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>slopkit reference</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="kit/kit.css">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<nav class="site-nav"><strong>slopkit</strong><a href="./">Gallery</a><a href="reference.html" aria-current="page">Reference</a><a href="api/slopkit/">API</a><a href="https://github.com/cumsauce/slopkit">GitHub</a></nav>
+<main>
+  <header>
+    <h1>Reference</h1>
+    <p>Generated from slopkit: each element kind's properties from its JSON schema (<code>kinds.json</code>, from <code>src/element/props.rs</code>), with its example from <code>gallery()</code>; the tokens (<code>tokens.json</code>); the icon names (<code>icons.json</code>).</p>
+  </header>
+  <section id="kinds"><h2>Element kinds</h2></section>
+  <section id="tokens"><h2>Tokens</h2></section>
+  <section id="icons"><h2>Icons</h2><p>The names <code>Icon::named</code> takes (<code>_</code> and <code>-</code> are ignored). Dashed ones have no HTML drawing yet.</p></section>
+</main>
+<script src="kit/icons.js"></script>
+<script src="kit/kit.js"></script>
+<script>
+(async () => {
+  const load = name => fetch(name).then(r => r.json());
+  const [kinds, gallery, tokens, iconNames] = await Promise.all(['kinds.json', 'gallery.json', 'tokens.json', 'icons.json'].map(load));
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const md = s => esc(s).replace(/\[`([^`]+)`\]/g, '<code>$1</code>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\n/g, ' ');
+
+  // A property's type, read from its schema.
+  function typeOf(p, defs) {
+    if (p.$ref) {
+      const def = defs[p.$ref.split('/').pop()];
+      const values = (def.oneOf || def.enum || []).map(v => (typeof v === 'object' ? v.const : v));
+      return values.length ? values.map(v => `"${v}"`).join(' | ') : p.$ref.split('/').pop();
+    }
+    if (p.anyOf) return p.anyOf.map(a => typeOf(a, defs)).join(' | ');
+    const t = [].concat(p.type || 'any');
+    if (t.includes('array')) return `${typeOf(p.items || {}, defs)}[]`;
+    return t.join(' | ');
+  }
+  const valueDescriptions = (p, defs) => {
+    const def = p.$ref && defs[p.$ref.split('/').pop()];
+    return def && def.oneOf ? def.oneOf.filter(v => v.description).map(v => `<small><code>${esc(v.const)}</code>: ${md(v.description)}</small>`).join('') : '';
+  };
+
+  // The first element of each kind in gallery(), to draw beside its properties.
+  const examples = {};
+  (function walk(n) { if (!examples[n.type]) examples[n.type] = n; (n.children || []).forEach(walk); })(gallery);
+
+  const section = document.getElementById('kinds');
+  Object.keys(kinds).sort().forEach(name => {
+    const s = kinds[name], defs = s.$defs || {}, req = new Set(s.required || []);
+    const rows = Object.entries(s.properties || {}).map(([prop, p]) => `<tr>
+      <td><code>${esc(prop)}</code>${req.has(prop) ? '<span class="req">required</span>' : ''}</td>
+      <td><code>${esc(typeOf(p, defs))}</code>${p.default !== undefined && p.default !== null ? `<small>default ${esc(JSON.stringify(p.default))}</small>` : ''}</td>
+      <td>${md(p.description || '')}${valueDescriptions(p, defs)}</td></tr>`).join('');
+    const el = document.createElement('article');
+    el.className = 'kind'; el.id = `kind-${name}`;
+    el.innerHTML = `<div><header><code>${esc(name)}</code><h3>${esc(s.title || '')}</h3></header><p>${md(s.description || '')}</p>
+      ${rows ? `<table><thead><tr><th>Property</th><th>Type</th><th>What it does</th></tr></thead><tbody>${rows}</tbody></table>` : '<p style="margin-top:8px">No properties.</p>'}</div>
+      <div class="example ${examples[name] ? '' : 'none'}"></div>`;
+    section.appendChild(el);
+    const box = el.querySelector('.example');
+    if (examples[name]) kit.mount(box, JSON.parse(JSON.stringify(examples[name])), { action() {}, bind() {} });
+    else box.textContent = 'Not in gallery()';
+  });
+
+  const t = document.getElementById('tokens');
+  const swatches = (title, entries) => `<h3 style="margin-top:20px">${title}</h3><div class="swatches">${entries.map(([k, v]) => `<div class="swatch"><i style="background:${v}"></i><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}</div>`;
+  t.insertAdjacentHTML('beforeend', swatches('Colours', Object.entries(tokens.colors))
+    + swatches('Agent colours', (tokens.agents || []).map((v, i) => [`agent ${i}`, v]))
+    + `<h3 style="margin-top:20px">Sizes</h3><table><tbody>${Object.entries(tokens.sizes_px).map(([k, v]) => `<tr><td><code>${k}</code></td><td>${v} px</td><td><div style="height:8px;width:${v * 4}px;background:var(--accent-soft);border-radius:2px"></div></td></tr>`).join('')}</tbody></table>`
+    + `<h3 style="margin-top:20px">Type</h3><table><tbody>${Object.entries(tokens.type_px).map(([k, v]) => `<tr><td><code>${k}</code></td><td>${v} px</td><td style="font-size:${v}px${k === 'mono' ? ';font-family:var(--mono)' : ''}${k === 'title' || k === 'caption' ? ';font-weight:600' : ''}">${k === 'caption' ? 'SECTION TITLE' : 'The quick brown fox'}</td></tr>`).join('')}</tbody></table>`);
+
+  const known = new Set(Object.keys(window.iconPaths || {}));
+  document.getElementById('icons').insertAdjacentHTML('beforeend', `<div class="icons">${iconNames.map(n => known.has(n)
+    ? `<div>${window.icon(n, 'k-icon')}${esc(n)}</div>` : `<div class="missing">${esc(n)}</div>`).join('')}</div>`);
+})();
+</script>
+</body>
+</html>

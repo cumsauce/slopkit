@@ -1,0 +1,975 @@
+{
+  "avatar": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A person's round badge: initials on a colour picked by `seed`, ringed\nin the accent when `on` (being followed, say).",
+    "properties": {
+      "action": {
+        "description": "Sent when the avatar is clicked; not a button if missing.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "initials": {
+        "description": "Shown upper-cased: one or two letters.",
+        "type": "string"
+      },
+      "label": {
+        "description": "The person's name, shown on hover.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "on": {
+        "default": false,
+        "description": "Ringed in the accent colour.",
+        "type": "boolean"
+      },
+      "seed": {
+        "default": 0,
+        "description": "Picks the avatar's colour from a fixed palette of five (`seed % 5`),\nso one person keeps one colour. A whole number.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "initials"
+    ],
+    "title": "Avatar",
+    "type": "object"
+  },
+  "button": {
+    "$defs": {
+      "ButtonVariant": {
+        "description": "How a button reads.",
+        "oneOf": [
+          {
+            "const": "button",
+            "description": "An ordinary raised button.",
+            "type": "string"
+          },
+          {
+            "const": "primary",
+            "description": "The one main action.",
+            "type": "string"
+          },
+          {
+            "const": "menu",
+            "description": "A left-aligned entry in a popover or menu.",
+            "type": "string"
+          },
+          {
+            "const": "tab",
+            "description": "A tab of a tab bar; `on` marks the open tab.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A button that sends its `action`. With `menu`, it opens its children\n(menu buttons, usually) below it instead, and a choice among them closes\nthe menu. The Mac key symbols ⌘ and ⇧ in its label and shortcut are\ndrawn as icons.",
+    "properties": {
+      "action": {
+        "default": "",
+        "type": "string"
+      },
+      "checked": {
+        "description": "A check mark at the right end when true: the selected entry of a\nmenu. None when false or missing.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "icon": {
+        "description": "A kit icon name ([`crate::Icon::named`]); with no label, an icon button.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "label": {
+        "default": "",
+        "type": "string"
+      },
+      "menu": {
+        "default": false,
+        "type": "boolean"
+      },
+      "on": {
+        "default": false,
+        "description": "Drawn pressed: a mode or a panel that is open.",
+        "type": "boolean"
+      },
+      "shortcut": {
+        "description": "Faint key text at the right end (\"⇧⌘E\"), as a menu entry shows.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tip": {
+        "description": "What the button is named on hover; an icon button's label if missing.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "variant": {
+        "$ref": "#/$defs/ButtonVariant",
+        "default": "button"
+      }
+    },
+    "title": "Button",
+    "type": "object"
+  },
+  "choice": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A labelled choice among `options`, picked from a list under it.",
+    "properties": {
+      "bind": {
+        "type": "string"
+      },
+      "label": {
+        "type": "string"
+      },
+      "labels": {
+        "description": "What each option shows, in the same order; the options themselves\nwhere missing.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "options": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "value": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "label",
+      "bind",
+      "value",
+      "options"
+    ],
+    "title": "Choice",
+    "type": "object"
+  },
+  "color": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A labelled colour: a swatch that opens red, green and blue sliders.\nValues are sRGB, 0 to 1. Dragging previews; letting go changes.",
+    "properties": {
+      "bind": {
+        "type": "string"
+      },
+      "label": {
+        "type": "string"
+      },
+      "value": {
+        "items": {
+          "format": "float",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      }
+    },
+    "required": [
+      "label",
+      "bind",
+      "value"
+    ],
+    "title": "Color",
+    "type": "object"
+  },
+  "column": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Children stacked top to bottom, close together.",
+    "title": "Column",
+    "type": "object"
+  },
+  "dialog": {
+    "$defs": {
+      "DialogAction": {
+        "description": "A button of a dialog: what it says and the action it sends.",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "action"
+        ],
+        "type": "object"
+      },
+      "DialogAsk": {
+        "description": "A question that takes the place of a dialog's title row until answered.",
+        "properties": {
+          "cancel": {
+            "$ref": "#/$defs/DialogAction"
+          },
+          "confirm": {
+            "$ref": "#/$defs/DialogAction",
+            "description": "Drawn as a dangerous choice."
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "cancel",
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "DialogPage": {
+        "description": "A page of a dialog, listed down its left side.",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "on": {
+            "default": false,
+            "description": "The open page.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "action"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A modal card centred over a dim backdrop; its children are its body.\nClicking the backdrop, the × or pressing Escape sends `close`.",
+    "properties": {
+      "ask": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DialogAsk"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "close": {
+        "type": "string"
+      },
+      "pages": {
+        "description": "Page buttons down the left; none leaves the body the whole width.",
+        "items": {
+          "$ref": "#/$defs/DialogPage"
+        },
+        "type": "array"
+      },
+      "primary": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DialogAction"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The main button, bottom right."
+      },
+      "secondary": {
+        "description": "Buttons bottom left; more than one go in a \"More\" menu.",
+        "items": {
+          "$ref": "#/$defs/DialogAction"
+        },
+        "type": "array"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "close"
+    ],
+    "title": "Dialog",
+    "type": "object"
+  },
+  "divider": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A rule between groups: horizontal, or with `vertical` a line between\nthe items of a row.",
+    "properties": {
+      "vertical": {
+        "type": "boolean"
+      }
+    },
+    "title": "Divider",
+    "type": "object"
+  },
+  "hint": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A short instruction in a bubble, as a mode's tools show.",
+    "properties": {
+      "text": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "title": "Hint",
+    "type": "object"
+  },
+  "item": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "One selectable row of a list or tree. Set `key` for its identity.",
+    "properties": {
+      "action": {
+        "default": "",
+        "description": "Sent when the row is clicked.",
+        "type": "string"
+      },
+      "check": {
+        "description": "A checkbox before the label, ticked when true.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "check_action": {
+        "description": "Sent when the checkbox is clicked.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "depth": {
+        "default": 0.0,
+        "description": "The indent level, 12 px each.",
+        "format": "double",
+        "type": "number"
+      },
+      "drag": {
+        "description": "The row can be dragged; this is its payload in the `Drop` event.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "drop": {
+        "description": "Rows dragged onto this one drop here: this names the target in the\n`Drop` event.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "end_action": {
+        "description": "Sent when the end button is clicked.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "end_icon": {
+        "description": "A small icon button at the right end (a visibility eye, say).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "end_label": {
+        "description": "The end button's name, shown on hover.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "faint": {
+        "default": false,
+        "description": "The label drawn faint (a hidden object, say).",
+        "type": "boolean"
+      },
+      "fold": {
+        "description": "A fold arrow: open (pointing down) when true, closed when false, no\narrow when missing. Rows in a tree without one are indented by its\nwidth, so icons line up.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "fold_action": {
+        "description": "Sent when the fold arrow is clicked.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "guide": {
+        "default": false,
+        "description": "A thin line in the left margin tying a member to its folder.",
+        "type": "boolean"
+      },
+      "icon": {
+        "description": "A kit icon name ([`crate::Icon::named`]) or an image the host named\nin [`crate::element::ImageIcons`].",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "label": {
+        "type": "string"
+      },
+      "meta": {
+        "description": "Faint text at the right end.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "selected": {
+        "default": false,
+        "type": "boolean"
+      },
+      "tree": {
+        "default": false,
+        "description": "A row of a tree: without a fold arrow it keeps the arrow's 20 px\ngutter even at depth 0, so rows line up with or without arrows.\n(Rows with a fold, a depth or a guide are tree rows anyway.)",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "label"
+    ],
+    "title": "Item",
+    "type": "object"
+  },
+  "label": {
+    "$defs": {
+      "LabelSize": {
+        "description": "How large a label is.",
+        "oneOf": [
+          {
+            "const": "small",
+            "description": "11 px.",
+            "type": "string"
+          },
+          {
+            "const": "body",
+            "description": "12 px.",
+            "type": "string"
+          },
+          {
+            "const": "title",
+            "description": "16 px semibold.",
+            "type": "string"
+          }
+        ]
+      },
+      "LabelTone": {
+        "description": "How strongly a label reads.",
+        "oneOf": [
+          {
+            "const": "fg",
+            "description": "Main text.",
+            "type": "string"
+          },
+          {
+            "const": "dim",
+            "description": "Secondary text.",
+            "type": "string"
+          },
+          {
+            "const": "faint",
+            "description": "Tertiary text: counts, hints.",
+            "type": "string"
+          },
+          {
+            "const": "bad",
+            "description": "A problem.",
+            "type": "string"
+          },
+          {
+            "const": "accent",
+            "description": "The accent colour.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Plain text, with an optional icon before it. The Mac key symbols ⌘ and\n⇧ in it are drawn as icons (such a line does not wrap).",
+    "properties": {
+      "icon": {
+        "description": "A kit icon name ([`crate::Icon::named`]) or an image the host named\nin [`crate::element::ImageIcons`], drawn before the text in its tone.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "icon_size": {
+        "description": "The icon's size in px; 16 if missing.",
+        "format": "float",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "size": {
+        "$ref": "#/$defs/LabelSize",
+        "default": "body"
+      },
+      "text": {
+        "type": "string"
+      },
+      "tone": {
+        "$ref": "#/$defs/LabelTone",
+        "default": "dim"
+      },
+      "wrap": {
+        "default": true,
+        "description": "Wraps at its container's width (default); else one clipped line.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "title": "Label",
+    "type": "object"
+  },
+  "list": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A bordered, scrolling box of rows (`item`s, its children), with an add\nand a remove button under it when `add` is given.",
+    "properties": {
+      "add": {
+        "description": "The action of the + button in a bar under the rows; no bar if missing.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "drop": {
+        "description": "Rows dragged onto the space around the rows drop here: this names\nthe target in the `Drop` event.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "empty": {
+        "description": "Shown when there are no rows.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "frame": {
+        "default": true,
+        "description": "Drawn in a bordered box (default); false sets the rows straight in\nthe panel, with no border or background.",
+        "type": "boolean"
+      },
+      "max_height": {
+        "description": "The rows scroll past this height (px); none grows with them.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "remove": {
+        "description": "The action of the − button beside +; drawn disabled if missing.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "title": "List",
+    "type": "object"
+  },
+  "note": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A muted line of explanation.",
+    "properties": {
+      "text": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "title": "Note",
+    "type": "object"
+  },
+  "number": {
+    "$defs": {
+      "Commit": {
+        "description": "When a field reports what was typed.",
+        "oneOf": [
+          {
+            "const": "typing",
+            "description": "Each valid value as it is typed: settings.",
+            "type": "string"
+          },
+          {
+            "const": "enter",
+            "description": "On Enter or when the field loses focus: edits that are undone one by one.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A labelled number box; edits send numbers to `bind`.",
+    "properties": {
+      "bind": {
+        "type": "string"
+      },
+      "commit": {
+        "$ref": "#/$defs/Commit",
+        "default": "typing"
+      },
+      "label": {
+        "type": "string"
+      },
+      "max": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "min": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "unit": {
+        "description": "Shown after the label: \"m\", \"°\".",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "value": {
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "label",
+      "bind",
+      "value"
+    ],
+    "title": "Number",
+    "type": "object"
+  },
+  "popover": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A floating card: a tool's settings, a flyout of subtools. The host\nplaces it; its children are its body.",
+    "properties": {
+      "icon": {
+        "description": "A kit icon name ([`crate::Icon::named`]).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "title": "Popover",
+    "type": "object"
+  },
+  "row": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Children side by side.",
+    "title": "Row",
+    "type": "object"
+  },
+  "section": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A titled group in a panel (Inspector, World).",
+    "properties": {
+      "meta": {
+        "description": "Short text at the heading's right: a count, a unit.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title"
+    ],
+    "title": "Section",
+    "type": "object"
+  },
+  "slider": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A labelled slider. Dragging sends each value as a preview, and the last\none, when let go, as the change.",
+    "properties": {
+      "bind": {
+        "type": "string"
+      },
+      "label": {
+        "type": "string"
+      },
+      "max": {
+        "format": "double",
+        "type": "number"
+      },
+      "min": {
+        "format": "double",
+        "type": "number"
+      },
+      "readout": {
+        "description": "What the value reads as (\"Noon\", \"45°\"); the number if missing.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "step": {
+        "description": "The step values snap to; 1 if missing.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "value": {
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "label",
+      "bind",
+      "value",
+      "min",
+      "max"
+    ],
+    "title": "Slider",
+    "type": "object"
+  },
+  "spacer": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Empty space that grows to fill a row, pushing what follows to its end.",
+    "title": "Spacer",
+    "type": "object"
+  },
+  "strip": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A row of tools on a floating panel, or a column with `vertical`. Tools\nare named by their tooltips; a strip has no label.",
+    "properties": {
+      "vertical": {
+        "description": "A column of tools rather than a row.",
+        "type": "boolean"
+      }
+    },
+    "title": "Strip",
+    "type": "object"
+  },
+  "text": {
+    "$defs": {
+      "Commit": {
+        "description": "When a field reports what was typed.",
+        "oneOf": [
+          {
+            "const": "typing",
+            "description": "Each valid value as it is typed: settings.",
+            "type": "string"
+          },
+          {
+            "const": "enter",
+            "description": "On Enter or when the field loses focus: edits that are undone one by one.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A labelled text box; edits send text to `bind`.",
+    "properties": {
+      "bind": {
+        "type": "string"
+      },
+      "commit": {
+        "$ref": "#/$defs/Commit",
+        "default": "typing"
+      },
+      "label": {
+        "type": "string"
+      },
+      "value": {
+        "default": "",
+        "type": "string"
+      }
+    },
+    "required": [
+      "label",
+      "bind"
+    ],
+    "title": "Text",
+    "type": "object"
+  },
+  "toggle": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A labelled on / off switch.",
+    "properties": {
+      "bind": {
+        "type": "string"
+      },
+      "label": {
+        "type": "string"
+      },
+      "value": {
+        "default": false,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "label",
+      "bind"
+    ],
+    "title": "Toggle",
+    "type": "object"
+  },
+  "tool": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A tool button: an icon, named on hover, lit when `on`, or with no icon\nits label as text. Its children, if any, are its flyout, shown under it,\nor to its right with `beside` (a tool in a column).",
+    "properties": {
+      "action": {
+        "type": "string"
+      },
+      "beside": {
+        "description": "Its flyout opens to its right rather than under it.",
+        "type": "boolean"
+      },
+      "icon": {
+        "default": "",
+        "description": "A kit icon name ([`crate::Icon::named`]) or an image the host named\nin [`crate::element::ImageIcons`]; empty shows the label instead.",
+        "type": "string"
+      },
+      "label": {
+        "type": "string"
+      },
+      "menu": {
+        "default": false,
+        "description": "Marks a tool that opens a flyout (a small corner triangle).",
+        "type": "boolean"
+      },
+      "on": {
+        "default": false,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "label",
+      "action"
+    ],
+    "title": "Tool",
+    "type": "object"
+  },
+  "vector": {
+    "$defs": {
+      "Commit": {
+        "description": "When a field reports what was typed.",
+        "oneOf": [
+          {
+            "const": "typing",
+            "description": "Each valid value as it is typed: settings.",
+            "type": "string"
+          },
+          {
+            "const": "enter",
+            "description": "On Enter or when the field loses focus: edits that are undone one by one.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A label over a row of number boxes, one per value (X, Y, Z by default).\nEach box sends its own number to `<bind>.<index>`.",
+    "properties": {
+      "bind": {
+        "type": "string"
+      },
+      "commit": {
+        "$ref": "#/$defs/Commit",
+        "default": "typing"
+      },
+      "factor": {
+        "description": "Values are shown multiplied by this and sent divided by it (57.2958\nshows radians as degrees).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "label": {
+        "type": "string"
+      },
+      "labels": {
+        "description": "A short name per box (\"U\", \"V\"); coloured X, Y, Z, W if missing.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "max": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "min": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "value": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "label",
+      "bind",
+      "value"
+    ],
+    "title": "Vector",
+    "type": "object"
+  }
+}

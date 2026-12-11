@@ -1,0 +1,39 @@
+/* Layout of the documentation pages; the components themselves are styled by kit/kit.css. */
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: var(--type-small)/1.45 var(--sans); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font: var(--type-mono) var(--mono); color: var(--dim); }
+.site-nav { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 20px; padding: 10px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.site-nav strong { font: 600 var(--type-title) var(--sans); margin-right: 8px; }
+.site-nav a { color: var(--dim); }
+.site-nav a[aria-current] { color: var(--fg); }
+main { max-width: 1100px; margin: 0 auto; padding: 32px 24px 64px; display: grid; gap: 40px; }
+h1 { font: 600 20px var(--sans); margin: 0 0 6px; }
+h2 { font: 600 var(--type-title) var(--sans); margin: 0 0 4px; }
+h3 { font: 600 var(--type-small) var(--sans); margin: 0; }
+p { margin: 0; color: var(--dim); max-width: 75ch; }
+.cols { display: grid; grid-template-columns: 380px 1fr; gap: 32px; align-items: start; margin-top: 16px; }
+.stage { padding: 24px; border-radius: 12px; background: #1d1f24; border: 1px solid var(--line); display: grid; gap: 24px; justify-items: start; }
+.stage.panel { background: var(--panel); justify-items: stretch; }
+.sticky { position: sticky; top: 64px; }
+.timeline-box { height: 210px; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+
+/* reference */
+.kind { display: grid; grid-template-columns: 1fr 300px; gap: 24px; padding: 20px 0; border-top: 1px solid var(--line); }
+.kind header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.kind header code { color: var(--accent); font-size: 14px; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+th, td { text-align: left; vertical-align: top; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+th { font: 600 var(--type-caption) var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+td:first-child { white-space: nowrap; }
+td .req { color: var(--warn); font-size: var(--type-meta); margin-left: 4px; }
+td small { display: block; color: var(--faint); }
+.example { padding: 16px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); align-self: start; }
+.example.none { color: var(--faint); font-size: var(--type-meta); }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.swatch { display: grid; grid-template-columns: 28px 1fr; gap: 2px 8px; align-items: center; }
+.swatch i { grid-row: span 2; width: 28px; height: 28px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.swatch b { font-weight: 500; } .swatch span { color: var(--faint); font: var(--type-meta) var(--mono); }
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 12px; }
+.icons div { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: var(--panel); font-size: var(--type-meta); color: var(--dim); }
+.icons div.missing { color: var(--faint); background: transparent; border: 1px dashed var(--line); }

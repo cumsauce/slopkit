@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>slopkit components</title>
+  <meta name="claude:search" content="A gallery of slopkit's UI components drawn in HTML: buttons, tabs, fields, sliders, lists, tools, popovers and a dialog in a dark editor style. The top part is slopkit's own gallery tree; below are components proposed for the rampup editor, such as a timeline. A design system reference page.">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="kit/kit.css">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<nav class="site-nav"><strong>slopkit</strong><a href="./" aria-current="page">Gallery</a><a href="reference.html">Reference</a><a href="api/slopkit/">API</a><a href="https://github.com/cumsauce/slopkit">GitHub</a></nav>
+<main>
+  <header>
+    <h1>slopkit components</h1>
+    <p>slopkit's own <code>gallery()</code> (every built-in kind once), drawn in HTML by <code>web/kit</code>, the copy of the kinds that design mocks are built from. Below it, kinds proposed for slopkit that only the HTML kit has so far.</p>
+  </header>
+
+  <section>
+    <h2>gallery()</h2>
+    <p>Click and edit: every event is data, an action or a bind with its value, shown at the right.</p>
+    <div class="cols">
+      <div class="stage" id="gallery"></div>
+      <div class="sticky" id="events"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Proposed: timeline</h2>
+    <p>For editors of things in time (rampup episodes, Modeler animation). Lanes of spans and marks, a ruler with markers, a shaded region and a playhead. Drag the ruler to scrub, spans and diamonds to move them, a span's edges to trim it, ⌘-scroll to zoom.</p>
+    <div class="stage panel" style="margin-top:16px"><div class="timeline-box" id="timeline"></div></div>
+  </section>
+
+  <section>
+    <h2>Proposed: text with lines</h2>
+    <p>The existing text kind with a <code>lines</code> prop: the label over a box of that many lines, full width.</p>
+    <div class="cols"><div class="stage panel" id="text"></div></div>
+  </section>
+
+  <section>
+    <h2>Piece, not yet a kind: status</h2>
+    <p>slopkit's <code>viewport_status()</code>: one line of state over the 3D view.</p>
+    <div class="cols"><div class="stage" id="status"></div></div>
+  </section>
+</main>
+<script src="kit/icons.js"></script>
+<script src="kit/kit.js"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const tree = await (await fetch('gallery.json')).json();
+  let last = 'Nothing yet';
+
+  // Find the element that owns a bind or an action, so the gallery responds like an app would.
+  const walk = (node, f) => { f(node); (node.children || []).forEach(c => walk(c, f)); };
+  const handlers = {
+    action(name) {
+      last = `action  ${name}`;
+      walk(tree, n => {
+        if (n.type === 'button' && n.variant === 'tab' && n.action.startsWith('tab:')) n.on = n.action === name;
+        if (n.type === 'tool' && n.action === name) n.on = !n.on;
+        if (n.type === 'item' && n.action === name) n.selected = true;
+        else if (n.type === 'item' && name.startsWith('select')) n.selected = false;
+        if (n.type === 'item' && n.fold_action === name) n.fold = !n.fold;
+        if (n.type === 'item' && n.check_action === name) n.check = !n.check;
+        if (n.type === 'dialog') (n.pages || []).forEach(p => (p.on = p.action === name || (p.on && !name.startsWith('page:'))));
+      });
+      draw();
+    },
+    bind(name, value, preview) {
+      last = `bind  ${name} = ${JSON.stringify(value)}${preview ? '  (preview)' : ''}`;
+      const [base, index] = name.split(/\.(?=\d+$)/);
+      walk(tree, n => {
+        if (n.bind !== base) return;
+        if (index != null) n.value[+index] = value; else n.value = value;
+        if (n.type === 'slider' && n.readout) n.readout = `${value}`;
+      });
+      if (preview) { kit.mount($('events'), events(), handlers); return; }
+      draw();
+    },
+  };
+  const events = () => ui.section({ title: 'Last event' }, ui.status({ text: last }));
+  function draw() {
+    kit.mount($('gallery'), tree, handlers);
+    kit.mount($('events'), events(), handlers);
+  }
+  draw();
+
+  // Proposed kinds, with sample data.
+  const T = { frame: 140, items: { a: [20, 150], b: [170, 300], k: 230, c: [60, 120] } };
+  function drawTimeline() {
+    kit.mount($('timeline'), ui.timeline({
+      key: 'sample', frames: 360, fps: 30, frame: T.frame, bind: 'playhead', extent: 420,
+      regions: [{ start: 360, end: 420, label: 'target' }],
+      markers: [{ frame: 90, label: 'A note pinned here', action: 'marker' }],
+      lanes: [
+        { label: 'Clips', items: [
+          { start: T.items.a[0], end: T.items.a[1], label: 'opening · ok', tone: 'ok', action: 'clip:a' },
+          { start: T.items.b[0], end: T.items.b[1], label: 'finish · faint', tone: 'faint', action: 'clip:b' } ] },
+        { label: 'Shots', items: [
+          { start: 0, end: 200, label: 'accent span', tone: 'accent' },
+          { start: 200, end: 360, label: 'accent span', tone: 'accent' },
+          { start: T.items.k, tip: 'A diamond mark (drag it)', drag: 'k', action: 'key' } ] },
+        { label: 'Words', items: [
+          { start: T.items.c[0], end: T.items.c[1], label: 'trim my edges', edges: true, drag: 'c', tone: 'warn' },
+          { start: 200, end: 290, label: 'bad: overlaps', tone: 'bad' } ] },
+        { label: 'Events', items: [40, 95, 180, 260, 330].map((f, i) => ({ start: f, mark: 'tick', color: ['var(--bad)', 'var(--accent)', 'var(--warn)', 'var(--ok)', 'var(--fg)'][i], tip: `tick ${i + 1}` })) },
+      ],
+    }), {
+      action: a => { last = `action  ${a}`; kit.mount($('events'), events(), handlers); },
+      bind: (name, v, preview) => {
+        last = `bind  ${name} = ${JSON.stringify(v)}${preview ? '  (preview)' : ''}`;
+        kit.mount($('events'), events(), handlers);
+        if (name === 'playhead') { T.frame = v; $('timeline').firstChild.kitSetFrame(v); return; }
+        if (name === 'k') T.items.k = v.start; else T.items[name] = [v.start, v.end];
+        if (!preview) drawTimeline();
+      },
+    });
+  }
+  drawTimeline();
+
+  kit.mount($('text'), [ui.text({ label: 'Words', bind: 'words', value: "Here comes the last straight. Which color are you still backing?", lines: 3 })], handlers);
+  kit.mount($('status'), [ui.status({ text: 'race_finish_line · keyed · 44° · finish stale · tick 5990' })], handlers);
+})();
+</script>
+</body>
+</html>

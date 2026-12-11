@@ -35,6 +35,7 @@ pub(crate) fn register(widgets: &mut Widgets) {
     super::lists::register(widgets);
     super::dialog::register(widgets);
     super::people::register(widgets);
+    super::timeline::register(widgets);
 }
 
 /// A row with `gap` between its children.
@@ -209,6 +210,31 @@ impl Widget for SectionWidget {
                     .id(),
             );
         }
+        // A folding section: an arrow before the title, and the whole
+        // heading a button that sends `action`.
+        if let Some(open) = p.fold {
+            let arrow = cx.icon(if open {
+                Icon::Chevron
+            } else {
+                Icon::ChevronRight
+            });
+            let arrow = cx
+                .commands
+                .spawn((
+                    ImageNode::new(arrow),
+                    Node {
+                        width: Val::Px(12.0),
+                        height: Val::Px(12.0),
+                        flex_shrink: 0.0,
+                        margin: UiRect::right(Val::Px(4.0)),
+                        ..default()
+                    },
+                    Ink::Meta,
+                    Pickable::IGNORE,
+                ))
+                .id();
+            heading.insert(0, arrow);
+        }
         let heading = cx
             .commands
             .spawn(Node {
@@ -219,7 +245,21 @@ impl Widget for SectionWidget {
             })
             .add_children(&heading)
             .id();
-        let body = cx.commands.spawn(column(6.0)).id();
+        if let (Some(open), Some(action)) = (p.fold, &p.action) {
+            cx.commands.entity(heading).insert((
+                Pressable,
+                Tip(if open { "Collapse" } else { "Expand" }.into()),
+                OnAction {
+                    root: cx.root,
+                    action: action.clone(),
+                },
+            ));
+        }
+        let mut body = column(6.0);
+        if p.fold == Some(false) {
+            body.display = Display::None;
+        }
+        let body = cx.commands.spawn(body).id();
         let node = cx
             .commands
             .spawn(column(6.0))
@@ -497,7 +537,34 @@ impl Widget for TextWidget {
             commit,
             factor: 1.0,
         });
-        let node = field_row(cx, &p.label, field[0]);
+        let node = match p.lines {
+            // A taller box under the label, full width, wrapping its text.
+            Some(lines) => {
+                let [frame, editor] = field;
+                cx.commands.entity(frame).insert(Node {
+                    width: Val::Percent(100.0),
+                    height: Val::Px(lines.max(1) as f32 * 18.0 + 8.0),
+                    align_items: AlignItems::FlexStart,
+                    padding: UiRect::axes(Val::Px(6.0), Val::Px(4.0)),
+                    border: UiRect::all(Val::Px(1.0)),
+                    border_radius: BorderRadius::all(Val::Px(4.0)),
+                    ..default()
+                });
+                cx.commands.entity(editor).insert(TextLayout {
+                    linebreak: LineBreak::WordBoundary,
+                    ..default()
+                });
+                let label = cx
+                    .commands
+                    .spawn((text_in(Type::Meta, &p.label, DIM), Node::default()))
+                    .id();
+                cx.commands
+                    .spawn(column(4.0))
+                    .add_children(&[label, frame])
+                    .id()
+            }
+            None => field_row(cx, &p.label, field[0]),
+        };
         Parts {
             extra: field.to_vec(),
             ..Parts::leaf(node)

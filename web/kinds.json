@@ -163,6 +163,160 @@
     "title": "Choice",
     "type": "object"
   },
+  "clip": {
+    "$defs": {
+      "ClipState": {
+        "description": "How sure a clip's place is. Missing means known.",
+        "oneOf": [
+          {
+            "const": "estimate",
+            "description": "A length guessed (from words, say): drawn fainter.",
+            "type": "string"
+          },
+          {
+            "const": "pending",
+            "description": "Waits on something not yet known, drawn at a guess: outlined only.",
+            "type": "string"
+          },
+          {
+            "const": "stale",
+            "description": "From results that are out of date: dimmed.",
+            "type": "string"
+          }
+        ]
+      },
+      "ClipVariant": {
+        "description": "How a clip is drawn.",
+        "oneOf": [
+          {
+            "const": "span",
+            "description": "A pill from `start` to `end` with a label. A value that holds over a\nrange (who leads, a gear) is a span with the value as its label.",
+            "type": "string"
+          },
+          {
+            "const": "key",
+            "description": "A diamond at `start`: a keyframe.",
+            "type": "string"
+          },
+          {
+            "const": "tick",
+            "description": "A thin mark at `start`: a point in data, such as an event.",
+            "type": "string"
+          },
+          {
+            "const": "graph",
+            "description": "Numbers over time from `start` to `end`: a line through `points`.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "One thing on a lane, drawn by its `variant`.",
+    "properties": {
+      "action": {
+        "description": "Sent when it is pressed.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "anchor": {
+        "description": "The frame it hangs off, drawn as a thin link to its start.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "drag": {
+        "description": "The bind that gets `{start, end}` (whole frames) while it is dragged\nalong its lane (a preview) and when it is let go (a change). Without\nit the clip stays put.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "edges": {
+        "description": "A span's ends can be dragged to change `start` or `end` (with `drag`).",
+        "type": "boolean"
+      },
+      "end": {
+        "description": "Where a span or graph ends, in frames.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "label": {
+        "description": "A span's text, clipped to its length.",
+        "type": "string"
+      },
+      "max": {
+        "description": "The value at a graph's top; the points' highest when missing.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "min": {
+        "description": "The value at a graph's bottom; the points' lowest when missing.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "points": {
+        "description": "A graph's points, `[frame, value]`, in frame order.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "selected": {
+        "description": "Drawn selected: outlined in the accent.",
+        "type": "boolean"
+      },
+      "start": {
+        "default": 0.0,
+        "description": "Where it starts (or stands, for a key or tick), in frames.",
+        "format": "double",
+        "type": "number"
+      },
+      "state": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ClipState"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "How sure its place is; missing for known."
+      },
+      "tip": {
+        "description": "What it is named on hover.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "variant": {
+        "$ref": "#/$defs/ClipVariant",
+        "default": "span"
+      }
+    },
+    "title": "Clip",
+    "type": "object"
+  },
   "color": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "description": "A labelled colour: a swatch that opens red, green and blue sliders.\nValues are sRGB, 0 to 1. Dragging previews; letting go changes.",
@@ -475,6 +629,11 @@
             "const": "title",
             "description": "16 px semibold.",
             "type": "string"
+          },
+          {
+            "const": "mono",
+            "description": "12 px monospace: a value that changes in place (a timecode) and must\nnot shift.",
+            "type": "string"
           }
         ]
       },
@@ -548,6 +707,37 @@
       "text"
     ],
     "title": "Label",
+    "type": "object"
+  },
+  "lane": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A row of a timeline: a label at the left and its clips (its children)\nalong time. Drawn on its own, it is a bare row of clips at 1 px a frame.",
+    "properties": {
+      "action": {
+        "description": "Sent when its label is clicked.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "icon": {
+        "description": "A kit icon name ([`crate::Icon::named`]) before the label.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "label": {
+        "default": "",
+        "description": "The name at the lane's left.",
+        "type": "string"
+      },
+      "selected": {
+        "description": "Drawn as the selected lane: its label lit.",
+        "type": "boolean"
+      }
+    },
+    "title": "Lane",
     "type": "object"
   },
   "list": {
@@ -709,6 +899,20 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "description": "A titled group in a panel (Inspector, World).",
     "properties": {
+      "action": {
+        "description": "Sent when the heading of a folding section is clicked.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "fold": {
+        "description": "A fold arrow before the title: open (body shown) when true, closed\n(body hidden) when false, no arrow when missing.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
       "meta": {
         "description": "Short text at the heading's right: a count, a unit.",
         "type": [
@@ -823,6 +1027,15 @@
       "label": {
         "type": "string"
       },
+      "lines": {
+        "description": "Lines of a taller box under the label, full width, that wraps the\ntext (words of a voice line, a card); a short field beside the label\nwhen missing.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
       "value": {
         "default": "",
         "type": "string"
@@ -833,6 +1046,47 @@
       "bind"
     ],
     "title": "Text",
+    "type": "object"
+  },
+  "timeline": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "A ruler and lanes over time, with a playhead. Its children are lanes.\nIt fills its parent's width; `extent` frames fit across it.",
+    "properties": {
+      "bind": {
+        "description": "The playhead's value: dragging on the ruler or an empty part of a\nlane sends the frame (a whole number) as a preview while dragged and\nas a change when let go. Without it the playhead cannot be moved.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "extent": {
+        "description": "How many frames fit across the timeline's width; `frames` when\nmissing.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "fps": {
+        "default": 60.0,
+        "description": "Frames per second, for the ruler's times (m:ss); 60 when missing.",
+        "format": "double",
+        "type": "number"
+      },
+      "frame": {
+        "default": 0.0,
+        "description": "Where the playhead stands, in frames; none is drawn when negative.",
+        "format": "double",
+        "type": "number"
+      },
+      "frames": {
+        "default": 0.0,
+        "description": "The length, in frames. The playhead stays within it.",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "title": "Timeline",
     "type": "object"
   },
   "toggle": {

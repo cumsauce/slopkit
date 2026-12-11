@@ -37,6 +37,13 @@ pub struct Section {
     /// Short text at the heading's right: a count, a unit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<String>,
+    /// A fold arrow before the title: open (body shown) when true, closed
+    /// (body hidden) when false, no arrow when missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fold: Option<bool>,
+    /// Sent when the heading of a folding section is clicked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
 }
 kind!(Section, "section");
 
@@ -168,6 +175,11 @@ pub struct Text {
     pub value: String,
     #[serde(default)]
     pub commit: Commit,
+    /// Lines of a taller box under the label, full width, that wraps the
+    /// text (words of a voice line, a card); a short field beside the label
+    /// when missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines: Option<u32>,
 }
 kind!(Text, "text");
 
@@ -307,6 +319,9 @@ pub enum LabelSize {
     Body,
     /// 16 px semibold.
     Title,
+    /// 12 px monospace: a value that changes in place (a timecode) and must
+    /// not shift.
+    Mono,
 }
 
 fn yes() -> bool {

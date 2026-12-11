@@ -96,6 +96,10 @@ impl Plugin for SlopkitPlugin {
                 (
                     element::draw.before(paint),
                     element::show_empty.after(element::draw),
+                    (element::place_timeline_parts, element::measure_timelines)
+                        .chain()
+                        .after(element::draw)
+                        .before(bevy::ui::UiSystems::Layout),
                 ),
             );
         element::register_builtin(app);

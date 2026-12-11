@@ -41,6 +41,17 @@ pub fn viewport_group(mut node: Node) -> impl Bundle {
     (node, BackgroundColor(OVERLAY), overlay_shadow())
 }
 
+/// A floating card over the viewport (a side panel, an inspector): a padded
+/// column on the overlay fill with the overlay shadow, positioned by its
+/// caller. The HTML kit's `.k-card`.
+pub fn overlay_card(mut node: Node) -> impl Bundle {
+    node.flex_direction = FlexDirection::Column;
+    node.padding = UiRect::all(Val::Px(PAD));
+    node.row_gap = Val::Px(18.0);
+    node.border_radius = BorderRadius::all(Val::Px(OVERLAY_RADIUS));
+    (node, BackgroundColor(OVERLAY), overlay_shadow())
+}
+
 pub fn toggle_fill(hovered: bool) -> Color {
     if hovered { TOGGLE_HOVER } else { TOGGLE_ON }
 }

@@ -2,7 +2,6 @@
 // A tree is plain data: ui.section({ title: 'Camera' }, ui.number({ label: 'FOV', bind: 'fov', value: 40 })).
 // Events are data too, as in slopkit: a click sends an `action`, an edit sends (`bind`, value).
 //   kit.mount(container, tree, { action(name), bind(name, value, preview) })
-// Kinds marked PROPOSED are not in slopkit yet.
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ic = (name, size) => (name ? window.icon(name, 'k-icon').replace('<svg ', size ? `<svg style="width:${size}px;height:${size}px" ` : '<svg ') : '');
@@ -16,7 +15,7 @@
   const tip = text => (text ? ` data-tip="${esc(text)}"` : '');
 
   const kinds = {
-    // PROPOSED: fold (open or not) and action (on clicking the header) make a section collapsible.
+    // fold (open or not) and action (on clicking the header) make a section collapsible.
     section: (p, h) => {
       const folds = p.fold != null;
       const n = el(`<section class="k-section ${folds ? 'folds' : ''} ${p.fold === false ? 'closed' : ''}"><header>${folds ? `<span class="k-fold ${p.fold ? 'open' : ''}">${ic('chevron-right')}</span>` : ''}<b>${esc(p.title)}</b>${p.meta ? `<span>${esc(p.meta)}</span>` : ''}</header><div class="k-body"></div></section>`);
@@ -89,7 +88,7 @@
       n.querySelector('input').onchange = e => h.bind(p.bind, parseFloat(e.target.value));
       return n;
     },
-    // text: `lines` (PROPOSED) puts a multi-line box under the label, full width.
+    // text: `lines` puts a multi-line box under the label, full width.
     text: (p, h) => {
       const n = p.lines
         ? el(`<div class="k-field lines"><label>${esc(p.label)}</label><textarea class="k-box" rows="${p.lines}">${esc(p.value)}</textarea></div>`)
@@ -182,7 +181,7 @@
     return kind(node, h);
   }
 
-  // ---------- timeline, lane, clip (PROPOSED) ----------
+  // ---------- timeline, lane, clip ----------
   // timeline: key, frames, fps, frame, bind (the playhead), extent (frames shown); children: lanes.
   // lane: label, icon, selected, action (on clicking its label); children: clips.
   // clip: one thing on a lane, drawn by one function whatever its variant.

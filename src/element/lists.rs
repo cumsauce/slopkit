@@ -75,6 +75,7 @@ impl Widget for LabelWidget {
             LabelSize::Small => (Face::Regular, 11.0),
             LabelSize::Body => (Face::Regular, 12.0),
             LabelSize::Title => (Face::SemiBold, 16.0),
+            LabelSize::Mono => (Face::Mono, 12.0),
         };
         let color = match p.tone {
             LabelTone::Fg => FG,

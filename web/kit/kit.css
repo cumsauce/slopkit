@@ -1,6 +1,5 @@
 /* slopkit's element kinds in HTML. One rule set per kind, sized as slopkit draws it
-   (src/element/*.rs); colours and type only from ../tokens.css. Kinds marked PROPOSED are
-   not in slopkit yet: they are what we would contribute. */
+   (src/element/*.rs); colours and type only from ../tokens.css. */
 @font-face { font-family: "IBM Plex Sans"; src: url("../fonts/IBMPlexSans-Regular.ttf"), url("../../assets/IBMPlexSans-Regular.ttf"); font-weight: 400; }
 @font-face { font-family: "IBM Plex Sans"; src: url("../fonts/IBMPlexSans-Medium.ttf"), url("../../assets/IBMPlexSans-Medium.ttf"); font-weight: 500; }
 @font-face { font-family: "IBM Plex Sans"; src: url("../fonts/IBMPlexSans-SemiBold.ttf"), url("../../assets/IBMPlexSans-SemiBold.ttf"); font-weight: 600; }
@@ -26,7 +25,7 @@
 .k-section > header b { font: 600 var(--type-caption) var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); overflow-wrap: anywhere; }
 .k-section > header span { font-size: var(--type-meta); color: var(--faint); }
 .k-section > .k-body { display: flex; flex-direction: column; gap: 6px; }
-/* PROPOSED: a collapsible section. */
+/* a collapsible section (fold) */
 .k-section.folds > header { justify-content: flex-start; cursor: pointer; }
 .k-section.folds > header > span:last-child:not(.k-fold) { margin-left: auto; }
 .k-section.folds > header:hover b { color: var(--dim); }
@@ -39,7 +38,7 @@
 .k-label { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--dim); min-width: 0; }
 .k-label.small { font-size: var(--type-meta); }
 .k-label.title { font-size: 16px; font-weight: 600; }
-/* PROPOSED size: mono, for values that change in place (a timecode) and must not shift. */
+/* label size mono, for values that change in place (a timecode) and must not shift. */
 .k-label.mono { font: var(--type-mono) var(--mono); font-variant-numeric: tabular-nums; }
 .k-label.fg { color: var(--fg); } .k-label.faint { color: var(--faint); } .k-label.bad { color: var(--bad); } .k-label.accent { color: var(--accent); }
 .k-label.nowrap span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -67,6 +66,9 @@
 /* strip of tools on a floating panel */
 .k-strip { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; padding: 4px; border-radius: var(--overlay-radius); background: var(--overlay); box-shadow: 0 6px 20px rgba(0,0,0,.26); }
 .k-strip.vertical { flex-direction: column; }
+.k-strip.vertical > .k-divider { align-self: stretch; width: auto; height: 1px; margin: 2px 4px; }
+/* A floating card over the viewport (side panel, inspector), placed by the app: overlay_card in the Bevy kit. */
+.k-card { display: flex; flex-direction: column; gap: 18px; padding: var(--pad); background: var(--overlay); border-radius: var(--overlay-radius); box-shadow: 0 6px 20px rgba(0,0,0,.26); }
 .k-strip.flat { min-height: 0; padding: 0; background: transparent; box-shadow: none; }
 .k-tool { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 6px; border: 0; border-radius: var(--radius); background: transparent; color: var(--dim); font-size: var(--type-small); }
 .k-tool:hover { background: var(--hover); color: var(--fg); }
@@ -82,7 +84,7 @@
 .k-value:hover { background: var(--hover); }
 .k-value.on { background: var(--toggle-on); color: var(--fg); box-shadow: inset 0 0 0 1px var(--accent); }
 .k-value .k-icon { width: 12px; height: 12px; margin-left: auto; color: var(--dim); }
-/* text with lines (PROPOSED prop): label over a full-width box */
+/* text with lines: label over a full-width box */
 .k-field.lines { flex-direction: column; align-items: stretch; gap: 4px; }
 .k-field.lines textarea { width: 100%; height: auto; padding: 4px; resize: vertical; line-height: 1.4; }
 
@@ -130,7 +132,7 @@
 /* tooltip for tool labels and button tips */
 .k-tip { position: fixed; z-index: 40; padding: 4px 8px; border-radius: var(--radius); background: var(--overlay); color: var(--fg); font-size: var(--type-meta); box-shadow: 0 6px 20px rgba(0,0,0,.26); pointer-events: none; max-width: 300px; }
 
-/* timeline (PROPOSED): a ruler and lanes of spans and marks over time, with a playhead */
+/* timeline: a ruler and lanes of spans and marks over time, with a playhead */
 .k-timeline { display: grid; grid-template-columns: 112px 1fr; height: 100%; min-height: 0; user-select: none; }
 .k-timeline .k-lanes-head { padding-top: 26px; border-right: 1px solid var(--line); }
 .k-timeline .k-lane-label { height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: var(--type-meta); color: var(--dim); border-bottom: 1px solid var(--line); }
@@ -199,7 +201,7 @@
 .k-dialog-main > .k-body { flex: 1; padding: var(--pad); }
 .k-dialog > footer { display: flex; gap: var(--gap); padding: var(--gap) var(--pad); border-top: 1px solid var(--line); }
 
-/* timeline: how sure an item's place is (PROPOSED) */
+/* timeline: how sure an item's place is */
 .k-timeline .k-clip.is-estimate { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 4px, transparent 4px 8px); border-right: 1px dashed var(--dim); border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .k-timeline .k-clip.is-pending { background: transparent; border: 1px dashed var(--dim); color: var(--dim); font-style: italic; }
 .k-timeline .is-stale { opacity: .5; }

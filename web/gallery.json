@@ -66,6 +66,14 @@
       "value": "Old town"
     },
     {
+      "bind": "notes",
+      "commit": "typing",
+      "label": "Notes",
+      "lines": 3,
+      "type": "text",
+      "value": "Houses face the avenue; the old town keeps its crooked lanes."
+    },
+    {
       "bind": "sidewalks",
       "label": "Sidewalks",
       "type": "toggle",
@@ -110,6 +118,55 @@
       "meta": "12",
       "title": "Lots",
       "type": "section"
+    },
+    {
+      "action": "fold:timing",
+      "children": [
+        {
+          "size": "mono",
+          "text": "00:00:07.48",
+          "tone": "fg",
+          "type": "label",
+          "wrap": true
+        }
+      ],
+      "fold": true,
+      "meta": "folds",
+      "title": "Timing",
+      "type": "section"
+    },
+    {
+      "children": [
+        {
+          "action": "file",
+          "children": [
+            {
+              "action": "save",
+              "label": "Save",
+              "menu": false,
+              "on": false,
+              "shortcut": "⌘S",
+              "type": "button",
+              "variant": "menu"
+            },
+            {
+              "action": "render",
+              "label": "Render",
+              "menu": false,
+              "on": false,
+              "shortcut": "⌘R",
+              "type": "button",
+              "variant": "menu"
+            }
+          ],
+          "label": "File",
+          "menu": true,
+          "on": false,
+          "type": "button",
+          "variant": "menu"
+        }
+      ],
+      "type": "row"
     },
     {
       "children": [
@@ -281,6 +338,167 @@
       "frame": true,
       "max_height": 190.0,
       "type": "list"
+    },
+    {
+      "bind": "playhead",
+      "children": [
+        {
+          "action": "lane:clips",
+          "children": [
+            {
+              "action": "clip:opening",
+              "end": 260.0,
+              "label": "opening",
+              "selected": true,
+              "start": 0.0,
+              "type": "clip",
+              "variant": "span"
+            },
+            {
+              "action": "clip:finish",
+              "end": 600.0,
+              "label": "finish",
+              "start": 260.0,
+              "state": "pending",
+              "type": "clip",
+              "variant": "span"
+            }
+          ],
+          "key": "lane:clips",
+          "label": "Clips",
+          "selected": true,
+          "type": "lane"
+        },
+        {
+          "action": "lane:keys",
+          "children": [
+            {
+              "action": "span",
+              "drag": "span",
+              "edges": true,
+              "end": 300.0,
+              "start": 180.0,
+              "type": "clip",
+              "variant": "span"
+            },
+            {
+              "action": "key",
+              "drag": "key",
+              "start": 220.0,
+              "type": "clip",
+              "variant": "key"
+            }
+          ],
+          "key": "lane:keys",
+          "label": "Keys",
+          "type": "lane"
+        },
+        {
+          "children": [
+            {
+              "start": 90.0,
+              "type": "clip",
+              "variant": "tick"
+            },
+            {
+              "start": 140.0,
+              "type": "clip",
+              "variant": "tick"
+            },
+            {
+              "start": 150.0,
+              "type": "clip",
+              "variant": "tick"
+            },
+            {
+              "start": 330.0,
+              "type": "clip",
+              "variant": "tick"
+            },
+            {
+              "start": 420.0,
+              "type": "clip",
+              "variant": "tick"
+            }
+          ],
+          "key": "lane:events",
+          "label": "Events",
+          "type": "lane"
+        },
+        {
+          "children": [
+            {
+              "end": 600.0,
+              "min": 0.0,
+              "points": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  50.0,
+                  4.0
+                ],
+                [
+                  100.0,
+                  8.5
+                ],
+                [
+                  150.0,
+                  10.0
+                ],
+                [
+                  200.0,
+                  11.0
+                ],
+                [
+                  250.0,
+                  10.5
+                ],
+                [
+                  300.0,
+                  9.0
+                ],
+                [
+                  350.0,
+                  8.0
+                ],
+                [
+                  400.0,
+                  7.5
+                ],
+                [
+                  450.0,
+                  8.0
+                ],
+                [
+                  500.0,
+                  9.5
+                ],
+                [
+                  550.0,
+                  10.5
+                ],
+                [
+                  600.0,
+                  6.0
+                ]
+              ],
+              "start": 0.0,
+              "type": "clip",
+              "variant": "graph"
+            }
+          ],
+          "key": "lane:speed",
+          "label": "Speed",
+          "type": "lane"
+        }
+      ],
+      "fps": 60.0,
+      "frame": 150.0,
+      "frames": 600.0,
+      "key": "timeline",
+      "type": "timeline"
     },
     {
       "children": [

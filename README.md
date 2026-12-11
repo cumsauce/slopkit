@@ -52,5 +52,8 @@ python3 web/sync_tokens.py       # tokens.css, tokens.json
 python3 web/check.py             # the kit draws every kind and only slopkit's icons
 ```
 
+To see the kinds as Bevy draws them, `cargo run --example gallery --features window`
+(add `-- --shot out.png` to save a screenshot and quit).
+
 CI fails when these are stale. To look at the pages locally, serve the repo root (the fonts are
 in `assets/`), e.g. `python3 -m http.server` and open `/web/`.

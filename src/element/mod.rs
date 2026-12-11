@@ -27,6 +27,7 @@ mod people;
 pub mod props;
 mod render;
 mod text;
+mod timeline;
 mod widgets;
 
 pub use dialog::DialogClose;
@@ -36,10 +37,12 @@ pub(crate) use lists::{drag_off, drag_over, dropped, scroll_areas, show_empty};
 pub use people::{AVATAR_COLORS, avatar_color};
 pub use props::{ButtonVariant, Commit, LabelSize, LabelTone, Props};
 pub use render::*;
+pub use timeline::{Clip, ClipState, ClipVariant, Lane, Timeline};
+pub(crate) use timeline::{measure_timelines, place_timeline_parts};
 
 /// Registers the kit's own kinds (popover, section, row, strip, button,
 /// tool, number, text, toggle, choice, slider, color, vector, divider, note,
-/// hint, label, spacer, list, item, dialog, avatar).
+/// hint, label, spacer, list, item, dialog, avatar, timeline, lane, clip).
 pub(crate) fn register_builtin(app: &mut bevy::prelude::App) {
     let mut widgets = app.world_mut().get_resource_or_init::<Widgets>();
     widgets::register(&mut widgets);
@@ -182,6 +185,13 @@ pub fn gallery() -> Element {
             value: "Old town".into(),
             ..Default::default()
         }),
+        Element::of(props::Text {
+            label: "Notes".into(),
+            bind: "notes".into(),
+            value: "Houses face the avenue; the old town keeps its crooked lanes.".into(),
+            lines: Some(3),
+            ..Default::default()
+        }),
         Element::of(props::Toggle {
             label: "Sidewalks".into(),
             bind: "sidewalks".into(),
@@ -211,10 +221,48 @@ pub fn gallery() -> Element {
         Element::of(props::Section {
             title: "Lots".into(),
             meta: Some("12".into()),
+            ..Default::default()
         })
         .child(Element::of(props::Note {
             text: "Lots follow the blocks.".into(),
         })),
+        Element::of(props::Section {
+            title: "Timing".into(),
+            meta: Some("folds".into()),
+            fold: Some(true),
+            action: Some("fold:timing".into()),
+        })
+        .child(Element::of(props::Label {
+            text: "00:00:07.48".into(),
+            tone: props::LabelTone::Fg,
+            size: props::LabelSize::Mono,
+            ..Default::default()
+        })),
+        Element::of(props::Row::default()).child(
+            Element::of(props::Button {
+                label: "File".into(),
+                action: "file".into(),
+                variant: ButtonVariant::Menu,
+                menu: true,
+                ..Default::default()
+            })
+            .children([
+                Element::of(props::Button {
+                    label: "Save".into(),
+                    action: "save".into(),
+                    variant: ButtonVariant::Menu,
+                    shortcut: Some("⌘S".into()),
+                    ..Default::default()
+                }),
+                Element::of(props::Button {
+                    label: "Render".into(),
+                    action: "render".into(),
+                    variant: ButtonVariant::Menu,
+                    shortcut: Some("⌘R".into()),
+                    ..Default::default()
+                }),
+            ]),
+        ),
         Element::of(props::Row::default()).children([
             Element::of(props::Tool {
                 icon: "route".into(),
@@ -337,6 +385,95 @@ pub fn gallery() -> Element {
                 ..Default::default()
             })
             .key("roads"),
+        ]),
+        Element::of(Timeline {
+            frames: 600.0,
+            fps: 60.0,
+            frame: 150.0,
+            bind: Some("playhead".into()),
+            ..Default::default()
+        })
+        .key("timeline")
+        .children([
+            Element::of(Lane {
+                label: "Clips".into(),
+                action: Some("lane:clips".into()),
+                selected: true,
+                ..Default::default()
+            })
+            .key("lane:clips")
+            .children([
+                Element::of(Clip {
+                    start: 0.0,
+                    end: Some(260.0),
+                    label: "opening".into(),
+                    action: Some("clip:opening".into()),
+                    selected: true,
+                    ..Default::default()
+                }),
+                Element::of(Clip {
+                    start: 260.0,
+                    end: Some(600.0),
+                    label: "finish".into(),
+                    state: Some(ClipState::Pending),
+                    action: Some("clip:finish".into()),
+                    ..Default::default()
+                }),
+            ]),
+            Element::of(Lane {
+                label: "Keys".into(),
+                action: Some("lane:keys".into()),
+                ..Default::default()
+            })
+            .key("lane:keys")
+            .children([
+                Element::of(Clip {
+                    start: 180.0,
+                    end: Some(300.0),
+                    edges: true,
+                    drag: Some("span".into()),
+                    action: Some("span".into()),
+                    ..Default::default()
+                }),
+                Element::of(Clip {
+                    variant: ClipVariant::Key,
+                    start: 220.0,
+                    drag: Some("key".into()),
+                    action: Some("key".into()),
+                    ..Default::default()
+                }),
+            ]),
+            Element::of(Lane {
+                label: "Events".into(),
+                ..Default::default()
+            })
+            .key("lane:events")
+            .children([90.0, 140.0, 150.0, 330.0, 420.0].map(|f| {
+                Element::of(Clip {
+                    variant: ClipVariant::Tick,
+                    start: f,
+                    ..Default::default()
+                })
+            })),
+            Element::of(Lane {
+                label: "Speed".into(),
+                ..Default::default()
+            })
+            .key("lane:speed")
+            .child(Element::of(Clip {
+                variant: ClipVariant::Graph,
+                start: 0.0,
+                end: Some(600.0),
+                points: [
+                    0.0, 4.0, 8.5, 10.0, 11.0, 10.5, 9.0, 8.0, 7.5, 8.0, 9.5, 10.5, 6.0,
+                ]
+                .iter()
+                .enumerate()
+                .map(|(i, &v)| [i as f64 * 50.0, v])
+                .collect(),
+                min: Some(0.0),
+                ..Default::default()
+            })),
         ]),
         Element::of(props::Dialog {
             title: "Settings".into(),

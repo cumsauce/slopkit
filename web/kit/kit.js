@@ -7,7 +7,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ic = (name, size) => (name ? window.icon(name, 'k-icon').replace('<svg ', size ? `<svg style="width:${size}px;height:${size}px" ` : '<svg ') : '');
   const KINDS = ['popover', 'dialog', 'color', 'section', 'row', 'column', 'strip', 'button', 'tool', 'number', 'text', 'toggle', 'choice',
-    'slider', 'vector', 'divider', 'note', 'hint', 'label', 'spacer', 'list', 'item', 'avatar', 'status', 'timeline'];
+    'slider', 'vector', 'divider', 'note', 'hint', 'label', 'spacer', 'list', 'item', 'avatar', 'status', 'timeline', 'lane', 'clip'];
   window.ui = Object.fromEntries(KINDS.map(type => [type, (props = {}, ...children) =>
     ({ type, ...props, children: children.flat(Infinity).filter(Boolean) })]));
 
@@ -155,6 +155,9 @@
     // slopkit's viewport_status() piece (tokens.rs), not yet an element kind.
     status: p => el(`<div class="k-status">${esc(p.text)}</div>`),
     timeline: (p, h) => timeline(p, h),
+    // A lane or a clip drawn on its own (outside a timeline): one lane of its clips, 1 px a frame.
+    lane: (p, h) => timeline({ key: `lane-${p.label}`, frames: 1, fps: 60, frame: -1, children: [p], bare: true }, h),
+    clip: (p, h) => kinds.lane({ type: 'lane', label: '', children: [p] }, h),
   };
 
   function render(node, h) {
@@ -164,43 +167,61 @@
     return kind(node, h);
   }
 
-  // ---------- timeline (PROPOSED) ----------
-  // Props: key, frames, fps, frame, bind (the playhead), extent (frames shown),
-  //   lanes: [{ label, icon, items: [item] }], markers: [{ frame, label, action, faint }],
-  //   regions: [{ start, end, label }].
-  // An item with an `end` is a span (label, tone ok | accent | faint | bad | warn, edges);
-  // without one it is a mark (diamond, or tick with a data `color`). `action` on click; `drag`
-  // names the bind that receives { start, end } while it is dragged (preview) and when let go.
+  // ---------- timeline, lane, clip (PROPOSED) ----------
+  // timeline: key, frames, fps, frame, bind (the playhead), extent (frames shown); children: lanes.
+  // lane: label, icon; children: clips.
+  // clip: one thing on a lane, drawn by one function whatever its variant.
+  //   variant: span (start to end, with a label; `edges` to trim) | key (a diamond at start) |
+  //   tick (a thin mark at start: a point in data, such as an event) | graph (numbers over time
+  //   from start to end: `points` [[frame, value]], scaled to `min`..`max`, else to their own range).
+  //   A value that holds over a range (who leads, a gear) is a span with the value as its label.
+  //   state, how sure its place is: missing for known;
+  //   estimate (hatched: a length guessed, e.g. from words); pending (outlined: waits on
+  //   something not yet known, drawn at a guess); stale (dim: from results that are out of date).
+  //   anchor: the frame it hangs off, drawn as a link. tip, selected, action on click; drag
+  //   names the bind that gets { start, end } while dragged (preview) and when let go.
   const zoom = {};
   function timeline(p, h) {
+    const lanes = p.children.filter(c => c.type === 'lane');
+    lanes.forEach(l => (l.children = l.children || []));
     const extent = p.extent || p.frames;
-    const n = el(`<div class="k-timeline" data-key="${esc(p.key)}"><div class="k-lanes-head">${p.lanes.map(l => `<div class="k-lane-label">${ic(l.icon)}${esc(l.label)}</div>`).join('')}</div><div class="k-scroll"><div class="k-track"></div></div></div>`);
+    const n = el(`<div class="k-timeline ${p.bare ? 'bare' : ''}" data-key="${esc(p.key)}"><div class="k-lanes-head">${lanes.map(l => `<div class="k-lane-label">${ic(l.icon)}${esc(l.label)}</div>`).join('')}</div><div class="k-scroll"><div class="k-track"></div></div></div>`);
     const scroll = n.querySelector('.k-scroll'), track = n.querySelector('.k-track');
-    const ppf = () => zoom[p.key] || 0.3;
+    const ppf = () => (p.bare ? 1 : zoom[p.key] || 0.3);
     const x = f => f * ppf();
     const draw = () => {
-      const step = ppf() * p.fps > 60 ? 1 : ppf() * p.fps > 25 ? 2 : 5;
+      // The smallest step in seconds that leaves room for a time label (about 64 px).
+      const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(s => s * ppf() * p.fps >= 64) || 600;
       let ticks = '';
       for (let s = 0; s * p.fps <= extent; s += step / 2) {
         const major = Number.isInteger(s / step);
         ticks += `<div class="k-tick ${major ? 'major' : ''}" style="left:${x(s * p.fps)}px">${major ? `<span>${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}</span>` : ''}</div>`;
       }
-      const markers = (p.markers || []).map((m, i) => `<div class="k-marker ${m.faint ? 'faint' : ''}" style="left:${x(m.frame)}px" data-marker="${i}"${tip(m.label)}></div>`).join('');
       const item = (it, li, ii) => {
-        const ref = `data-item="${li}.${ii}"${tip(it.tip)}`;
-        if (it.end == null) {
-          const cls = it.mark === 'tick' ? 'k-tickmark' : 'k-diamond';
-          return `<div class="${cls} ${it.selected ? 'selected' : ''}" style="left:${x(it.start)}px${it.color ? `;background:${it.color}` : ''}" ${ref}></div>`;
-        }
-        return `<div class="k-span ${it.tone || ''} ${it.selected ? 'selected' : ''}" style="left:${x(it.start)}px;width:${Math.max(2, x(it.end - it.start) - 1)}px" ${ref}>${it.edges ? '<span class="k-edge l" data-edge="l"></span>' : ''}${esc(it.label)}${it.edges ? '<span class="k-edge r" data-edge="r"></span>' : ''}</div>`;
+        const v = it.variant || 'span';
+        const cls = `k-clip ${v} ${it.state ? `is-${it.state}` : ''} ${it.selected ? 'selected' : ''}`;
+        const link = it.anchor == null ? '' : `<div class="k-link ${it.state ? `is-${it.state}` : ''}" style="left:${x(Math.min(it.anchor, it.start))}px;width:${Math.abs(x(it.start - it.anchor))}px"></div><div class="k-anchor-dot ${it.state ? `is-${it.state}` : ''}" style="left:${x(it.anchor)}px"></div>`;
+        const width = v === 'span' || v === 'graph' ? `;width:${Math.max(2, x(it.end - it.start) - (v === 'span' ? 3 : 0))}px` : '';
+        const body = v === 'graph' ? graph(it) : v === 'span' ? `${it.edges ? '<span class="k-edge l" data-edge="l"></span>' : ''}${esc(it.label)}${it.edges ? '<span class="k-edge r" data-edge="r"></span>' : ''}` : '';
+        return `${link}<div class="${cls}" style="left:${x(it.start)}px${width}" data-item="${li}.${ii}"${tip(it.tip)}>${body}</div>`;
       };
-      track.style.width = `${x(extent)}px`;
-      track.innerHTML = `<div class="k-ruler">${ticks}${markers}</div>`
-        + p.lanes.map((l, li) => `<div class="k-lane">${l.items.map((it, ii) => item(it, li, ii)).join('')}</div>`).join('')
-        + (p.regions || []).map(r => `<div class="k-region" style="left:${x(r.start)}px;width:${x(r.end - r.start)}px"><span>${esc(r.label)}</span></div>`).join('')
-        + `<div class="k-playhead" style="left:${x(p.frame)}px"></div>`;
+      // Like a graph editor's curve: a thin line with a dot on each point (when they have room)
+      // over a faint line at its low value.
+      const graph = it => {
+        const vals = it.points.map(q => q[1]);
+        const lo = it.min ?? Math.min(...vals), hi = it.max ?? Math.max(...vals), H = 20, W = x(it.end - it.start);
+        const y = v => (H - (v - lo) / ((hi - lo) || 1) * H).toFixed(1);
+        const pts = it.points.map(([f, v]) => [x(f - it.start).toFixed(1), y(v)]);
+        const dots = W / pts.length >= 8 ? pts.map(([px, py]) => `<circle cx="${px}" cy="${py}" r="1.5" />`).join('') : '';
+        return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><line class="grid" x1="0" x2="${W}" y1="${H}" y2="${H}" /><polyline points="${pts.map(q => q.join(',')).join(' ')}" />${dots}</svg>`;
+      };
+      const far = Math.max(extent, ...lanes.flatMap(l => l.children.map(c => c.end ?? c.start)));
+      track.style.width = `${x(p.bare ? far + 10 : extent)}px`;
+      track.innerHTML = (p.bare ? '' : `<div class="k-ruler">${ticks}</div>`)
+        + lanes.map((l, li) => `<div class="k-lane">${l.children.map((it, ii) => item(it, li, ii)).join('')}</div>`).join('')
+        + (p.bare ? '' : `<div class="k-playhead" style="left:${x(p.frame)}px"></div>`);
     };
-    if (!zoom[p.key]) requestAnimationFrame(() => { zoom[p.key] = (scroll.clientWidth - 16) / extent; draw(); });
+    if (!p.bare && !zoom[p.key]) requestAnimationFrame(() => { zoom[p.key] = (scroll.clientWidth - 16) / extent; draw(); });
     draw();
 
     const frameAt = e => Math.round((e.clientX - track.getBoundingClientRect().left) / ppf());
@@ -210,16 +231,15 @@
       addEventListener('pointermove', move); addEventListener('pointerup', up);
     };
     track.addEventListener('pointerdown', e => {
-      const marker = e.target.closest('[data-marker]');
-      if (marker) { const m = p.markers[+marker.dataset.marker]; m.action && h.action(m.action); return; }
       const hit = e.target.closest('[data-item]');
       if (!hit) {
+        if (p.bare) return;
         h.bind(p.bind, clampF(frameAt(e)), true);
         follow(ev => h.bind(p.bind, clampF(frameAt(ev)), true));
         return;
       }
       const [li, ii] = hit.dataset.item.split('.').map(Number);
-      const it = p.lanes[li].items[ii];
+      const it = lanes[li].children[ii];
       if (it.action) h.action(it.action);
       if (!it.drag) return;
       const edge = e.target.dataset.edge, f0 = frameAt(e), s0 = it.start, e0 = it.end;

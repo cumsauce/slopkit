@@ -26,9 +26,15 @@
   </section>
 
   <section>
-    <h2>Proposed: timeline</h2>
-    <p>For editors of things in time (rampup episodes, Modeler animation). Lanes of spans and marks, a ruler with markers, a shaded region and a playhead. Drag the ruler to scrub, spans and diamonds to move them, a span's edges to trim it, ⌘-scroll to zoom.</p>
+    <h2>Proposed: timeline, lane, clip</h2>
+    <p>For editors of things in time (rampup episodes, Modeler animation). A timeline holds lanes; a lane holds clips. A ruler and a playhead. Drag the ruler to scrub, spans and diamonds to move them, a span's edges to trim it, ⌘-scroll to zoom.</p>
     <div class="stage panel" style="margin-top:16px"><div class="timeline-box" id="timeline"></div></div>
+  </section>
+
+  <section>
+    <h2>Proposed: clip variants</h2>
+    <p>Every clip is one kind, drawn by one function. <code>variant</code> is its shape (span, key, tick for a point in data, graph for numbers over time) and <code>state</code> how sure its place is: estimate (a guessed length), pending (waits on something not yet known), stale (from out-of-date results). <code>anchor</code> links it to the frame it hangs off. Hover and selection look the same on every variant.</p>
+    <div class="stage panel" style="margin-top:16px" id="clips"></div>
   </section>
 
   <section>
@@ -91,22 +97,20 @@
   function drawTimeline() {
     kit.mount($('timeline'), ui.timeline({
       key: 'sample', frames: 360, fps: 30, frame: T.frame, bind: 'playhead', extent: 420,
-      regions: [{ start: 360, end: 420, label: 'target' }],
-      markers: [{ frame: 90, label: 'A note pinned here', action: 'marker' }],
-      lanes: [
-        { label: 'Clips', items: [
-          { start: T.items.a[0], end: T.items.a[1], label: 'opening · ok', tone: 'ok', action: 'clip:a' },
-          { start: T.items.b[0], end: T.items.b[1], label: 'finish · faint', tone: 'faint', action: 'clip:b' } ] },
-        { label: 'Shots', items: [
-          { start: 0, end: 200, label: 'accent span', tone: 'accent' },
-          { start: 200, end: 360, label: 'accent span', tone: 'accent' },
-          { start: T.items.k, tip: 'A diamond mark (drag it)', drag: 'k', action: 'key' } ] },
-        { label: 'Words', items: [
-          { start: T.items.c[0], end: T.items.c[1], label: 'trim my edges', edges: true, drag: 'c', tone: 'warn' },
-          { start: 200, end: 290, label: 'bad: overlaps', tone: 'bad' } ] },
-        { label: 'Events', items: [40, 95, 180, 260, 330].map((f, i) => ({ start: f, mark: 'tick', color: ['var(--bad)', 'var(--accent)', 'var(--warn)', 'var(--ok)', 'var(--fg)'][i], tip: `tick ${i + 1}` })) },
-      ],
-    }), {
+    },
+      ui.lane({ label: 'Clips' },
+        ui.clip({ start: T.items.a[0], end: T.items.a[1], label: 'opening', action: 'clip:a' }),
+        ui.clip({ start: T.items.b[0], end: T.items.b[1], label: 'finish', state: 'pending', action: 'clip:b' })),
+      ui.lane({ label: 'Shots' },
+        ui.clip({ start: 0, end: 200, label: 'shot' }),
+        ui.clip({ start: 200, end: 360, label: 'shot' }),
+        ui.clip({ variant: 'key', start: T.items.k, tip: 'A key (drag it)', drag: 'k', action: 'key' })),
+      ui.lane({ label: 'Words' },
+        ui.clip({ start: T.items.c[0], end: T.items.c[1], label: 'trim my edges', edges: true, drag: 'c' }),
+        ui.clip({ start: 200, end: 290, label: 'a line', state: 'estimate' })),
+      ui.lane({ label: 'Events' }, ...[40, 95, 180, 260, 330].map((f, i) => ui.clip({ variant: 'tick', start: f, tip: `event ${i + 1}` }))),
+      ui.lane({ label: 'Speed' }, ui.clip({ variant: 'graph', start: 0, end: 360, min: 0, tip: 'a number over time', points: Array.from({ length: 37 }, (_, i) => [i * 10, 4 + Math.sin(i / 4) * 2 + i / 12]) })),
+    ), {
       action: a => { last = `action  ${a}`; kit.mount($('events'), events(), handlers); },
       bind: (name, v, preview) => {
         last = `bind  ${name} = ${JSON.stringify(v)}${preview ? '  (preview)' : ''}`;
@@ -119,6 +123,15 @@
   }
   drawTimeline();
 
+  const row = (label, ...clips) => ui.row({}, ui.label({ text: label, tone: 'dim' }), ui.lane({ label }, ...clips));
+  kit.mount($('clips'), [
+    row('variant', ui.clip({ start: 0, end: 150, label: 'span' }), ui.clip({ variant: 'key', start: 180 }), ui.clip({ variant: 'tick', start: 220 }),
+      ui.clip({ variant: 'graph', start: 260, end: 560, points: Array.from({ length: 31 }, (_, i) => [260 + i * 10, Math.sin(i / 4) + i / 10]) })),
+    row('state', ...['estimate', 'pending', 'stale'].map((t, i) => ui.clip({ start: i * 150, end: i * 150 + 140, label: t, state: t }))),
+    row('hover, selected', ui.clip({ start: 0, end: 140, label: 'selected', selected: true }), ui.clip({ variant: 'key', start: 170, selected: true }), ui.clip({ variant: 'tick', start: 200, selected: true }),
+      ui.clip({ variant: 'graph', start: 230, end: 430, selected: true, points: Array.from({ length: 21 }, (_, i) => [230 + i * 10, Math.sin(i / 3)]) }), ui.clip({ start: 460, end: 600, label: 'pending', state: 'pending', selected: true })),
+    row('anchor', ui.clip({ start: 120, end: 300, label: 'hangs off frame 20', anchor: 20, state: 'pending' })),
+  ], handlers);
   kit.mount($('text'), [ui.text({ label: 'Words', bind: 'words', value: "Here comes the last straight. Which color are you still backing?", lines: 3 })], handlers);
   kit.mount($('status'), [ui.status({ text: 'race_finish_line · keyed · 44° · finish stale · tick 5990' })], handlers);
 })();

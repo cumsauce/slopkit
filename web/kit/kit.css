@@ -129,24 +129,12 @@
 .k-timeline .k-tick { position: absolute; bottom: 0; width: 1px; height: 6px; background: var(--line); }
 .k-timeline .k-tick.major { height: 10px; background: var(--faint); }
 .k-timeline .k-tick span { position: absolute; left: 4px; bottom: 9px; font: 10px var(--mono); color: var(--faint); white-space: nowrap; }
-.k-timeline .k-marker { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--accent); cursor: pointer; }
-.k-timeline .k-marker.faint { background: var(--faint); }
 .k-timeline .k-lane { position: relative; height: 30px; border-bottom: 1px solid var(--line); }
-.k-timeline .k-region { position: absolute; top: 26px; bottom: 0; border-left: 1px dashed var(--warn); background: repeating-linear-gradient(135deg, rgba(226,178,79,.08) 0 6px, transparent 6px 12px); pointer-events: none; }
-.k-timeline .k-region span { position: absolute; top: 4px; left: 6px; font: 10px var(--mono); color: var(--warn); white-space: nowrap; }
-.k-timeline .k-span { position: absolute; top: 4px; bottom: 4px; display: flex; align-items: center; padding: 0 6px; overflow: hidden; white-space: nowrap; border-radius: 4px; border: 1px solid transparent; font-size: var(--type-meta); background: var(--raise); color: var(--fg); cursor: pointer; }
-.k-timeline .k-span.ok { background: var(--ok); color: var(--on-accent); }
-.k-timeline .k-span.accent { background: var(--accent-soft); color: var(--fg); }
-.k-timeline .k-span.faint { background: var(--disabled); color: var(--faint); border-style: dashed; border-color: var(--faint); }
-.k-timeline .k-span.bad { border-color: var(--bad); color: var(--bad); }
-.k-timeline .k-span.warn { box-shadow: inset 0 -2px 0 var(--warn); }
-.k-timeline .k-span.selected { border-color: var(--fg); border-style: solid; }
+.k-timeline .k-clip.span { position: absolute; top: 4px; bottom: 4px; display: flex; align-items: center; padding: 0 6px; overflow: hidden; white-space: nowrap; border-radius: 5px; border: 1px solid rgba(255,255,255,.1); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); font-size: var(--type-meta); background: var(--accent-soft); color: var(--fg); cursor: pointer; }
 .k-timeline .k-edge { position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
 .k-timeline .k-edge.l { left: 0; } .k-timeline .k-edge.r { right: 0; }
-.k-timeline .k-diamond { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; transform: rotate(45deg); background: var(--accent); border: 2px solid var(--panel); cursor: pointer; z-index: 1; }
-.k-timeline .k-diamond.selected { background: var(--fg); }
-.k-timeline .k-tickmark { position: absolute; top: 6px; bottom: 6px; width: 3px; margin-left: -1px; border-radius: 1px; background: var(--dim); cursor: pointer; }
-.k-timeline .k-tickmark.selected { box-shadow: 0 0 0 2px var(--fg); }
+.k-timeline .k-clip.key { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; transform: rotate(45deg); background: var(--accent); border: 2px solid var(--panel); cursor: pointer; z-index: 1; }
+.k-timeline .k-clip.tick { position: absolute; top: 6px; bottom: 6px; width: 3px; margin-left: -1px; border-radius: 1px; background: var(--dim); cursor: pointer; }
 .k-timeline .k-playhead { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--fg); pointer-events: none; z-index: 2; }
 .k-timeline .k-playhead::before { content: ""; position: absolute; top: 0; left: -6px; border: 6px solid transparent; border-top: 8px solid var(--fg); }
 
@@ -195,3 +183,39 @@
 .k-dialog-main nav .k-button.on { background: var(--accent-soft); }
 .k-dialog-main > .k-body { flex: 1; padding: var(--pad); }
 .k-dialog > footer { display: flex; gap: var(--gap); padding: var(--gap) var(--pad); border-top: 1px solid var(--line); }
+
+/* timeline: how sure an item's place is (PROPOSED) */
+.k-timeline .k-clip.is-estimate { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 4px, transparent 4px 8px); border-right: 1px dashed var(--dim); border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.k-timeline .k-clip.is-pending { background: transparent; border: 1px dashed var(--dim); color: var(--dim); font-style: italic; }
+.k-timeline .is-stale { opacity: .5; }
+.k-timeline .k-clip.is-stale { border: 1px dotted var(--dim); }
+.k-timeline .k-clip.key.is-pending, .k-timeline .k-clip.tick.is-pending { background: transparent !important; border: 1px dashed var(--dim); }
+.k-timeline .k-link { position: absolute; top: 50%; height: 0; border-top: 1px dashed var(--faint); pointer-events: none; }
+.k-timeline .k-anchor-dot { position: absolute; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--faint); pointer-events: none; }
+.k-timeline .k-link.is-pending, .k-timeline .k-anchor-dot.is-pending { border-color: var(--accent); }
+.k-timeline .k-anchor-dot.is-pending { background: var(--accent); }
+
+.k-timeline.bare { grid-template-columns: 1fr; height: auto; flex: 1; min-width: 0; }
+.k-timeline.bare .k-lanes-head { display: none; }
+.k-timeline.bare .k-lane { border: 0; }
+
+
+/* clip states, the same for every variant: hover rings it faintly, selected rings it in the accent */
+.k-timeline .k-clip:hover { outline: 1px solid var(--dim); outline-offset: 1px; z-index: 1; }
+.k-timeline .k-clip.span.is-pending:hover { background: rgba(255,255,255,.05); }
+.k-timeline .k-clip.selected { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; }
+.k-timeline .k-clip.tick.selected { background: var(--fg); }
+.k-timeline .k-clip.key.selected { background: var(--fg); }
+
+/* graph: numbers over time, drawn like a graph editor's curve */
+.k-timeline .k-clip.graph { position: absolute; top: 5px; cursor: pointer; }
+.k-timeline .k-clip.graph svg { display: block; overflow: visible; }
+.k-timeline .k-clip.graph .grid { stroke: var(--line); stroke-width: 1; }
+.k-timeline .k-clip.graph polyline { fill: none; stroke: var(--dim); stroke-width: 1; stroke-linejoin: round; stroke-opacity: .6; }
+.k-timeline .k-clip.graph circle { fill: var(--dim); stroke: none; opacity: .8; }
+.k-timeline .k-clip.graph:hover polyline { stroke: var(--fg); stroke-opacity: 1; }
+.k-timeline .k-clip.graph:hover circle { fill: var(--dim); opacity: 1; }
+.k-timeline .k-clip.graph:hover, .k-timeline .k-clip.graph.selected { outline: none; }
+.k-timeline .k-clip.graph.selected polyline { stroke: var(--accent); stroke-opacity: 1; }
+.k-timeline .k-clip.graph.selected circle { fill: var(--accent); opacity: 1; }
+.k-timeline .k-clip.graph.is-stale { opacity: .5; }

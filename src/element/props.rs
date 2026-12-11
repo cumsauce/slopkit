@@ -163,6 +163,9 @@ pub struct Number {
     pub unit: Option<String>,
     #[serde(default)]
     pub commit: Commit,
+    /// What the setting does, on hover.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tip: Option<String>,
 }
 kind!(Number, "number");
 
@@ -180,6 +183,9 @@ pub struct Text {
     /// when missing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lines: Option<u32>,
+    /// What the setting does, on hover.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tip: Option<String>,
 }
 kind!(Text, "text");
 
@@ -190,6 +196,9 @@ pub struct Toggle {
     pub bind: String,
     #[serde(default)]
     pub value: bool,
+    /// What the setting does, on hover.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tip: Option<String>,
 }
 kind!(Toggle, "toggle");
 
@@ -209,6 +218,9 @@ pub struct Choice {
         skip_serializing_if = "Option::is_none"
     )]
     pub labels: Option<Vec<String>>,
+    /// What the setting does, on hover.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tip: Option<String>,
 }
 kind!(Choice, "choice");
 

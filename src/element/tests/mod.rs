@@ -279,6 +279,7 @@ fn buttons_send_actions_and_toggles_send_values() {
                 label: "Sidewalks".into(),
                 bind: "sidewalks".into(),
                 value: true,
+                tip: None,
             }),
         ])))
         .id();
@@ -407,6 +408,7 @@ fn a_choice_opens_its_options_and_a_pick_sends_it_and_closes() {
             value: "lookup".into(),
             options: vec!["lookup".into(), "raymarched".into()],
             labels: Some(vec!["Lookup".into(), "Ray marched".into()]),
+            tip: None,
         })))
         .id();
     app.update();

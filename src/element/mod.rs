@@ -196,6 +196,7 @@ pub fn gallery() -> Element {
             label: "Sidewalks".into(),
             bind: "sidewalks".into(),
             value: true,
+            tip: None,
         }),
         Element::of(props::Choice {
             label: "Style".into(),
@@ -203,6 +204,7 @@ pub fn gallery() -> Element {
             value: "grid".into(),
             options: vec!["grid".into(), "organic".into()],
             labels: None,
+            tip: None,
         }),
         Element::of(props::Slider {
             label: "Rotation".into(),

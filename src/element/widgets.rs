@@ -56,12 +56,13 @@ pub(super) fn column(gap: f32) -> Node {
 }
 
 /// A label on the left and a control on the right, as `.plugin-field`.
-fn field_row(cx: &mut Cx, label: &str, control: Entity) -> Entity {
+fn field_row(cx: &mut Cx, label: &str, control: Entity, tip: Option<&str>) -> Entity {
     let label = cx
         .commands
         .spawn((text_in(Type::Meta, label, DIM), Node::default()))
         .id();
-    cx.commands
+    let row = cx
+        .commands
         .spawn(Node {
             flex_direction: FlexDirection::Row,
             justify_content: JustifyContent::SpaceBetween,
@@ -70,7 +71,13 @@ fn field_row(cx: &mut Cx, label: &str, control: Entity) -> Entity {
             ..default()
         })
         .add_children(&[label, control])
-        .id()
+        .id();
+    if let Some(tip) = tip.filter(|t| !t.is_empty()) {
+        cx.commands
+            .entity(row)
+            .insert((Tip(tip.into()), bevy::picking::hover::Hovered::default()));
+    }
+    row
 }
 
 /// The 96 px box of a field: its frame and editor.
@@ -506,7 +513,7 @@ impl Widget for NumberWidget {
             Some(unit) => format!("{} ({unit})", p.label),
             None => p.label.clone(),
         };
-        let node = field_row(cx, &label, field[0]);
+        let node = field_row(cx, &label, field[0], p.tip.as_deref());
         Parts {
             extra: field.to_vec(),
             ..Parts::leaf(node)
@@ -563,7 +570,7 @@ impl Widget for TextWidget {
                     .add_children(&[label, frame])
                     .id()
             }
-            None => field_row(cx, &p.label, field[0]),
+            None => field_row(cx, &p.label, field[0], p.tip.as_deref()),
         };
         Parts {
             extra: field.to_vec(),
@@ -601,7 +608,7 @@ impl Widget for ToggleWidget {
             p.value,
             press,
         );
-        let node = field_row(cx, &p.label, b);
+        let node = field_row(cx, &p.label, b, p.tip.as_deref());
         Parts::leaf(node)
     }
 }
@@ -689,7 +696,7 @@ impl Widget for ChoiceWidget {
             .spawn(Node::default())
             .add_children(&[b, list])
             .id();
-        Parts::leaf(field_row(cx, &p.label, anchor))
+        Parts::leaf(field_row(cx, &p.label, anchor, p.tip.as_deref()))
     }
 }
 
@@ -782,7 +789,7 @@ impl Widget for ColorWidget {
                 n.flex_grow = 0.0;
                 n.flex_shrink = 0.0;
             });
-        let node = field_row(cx, &p.label, input);
+        let node = field_row(cx, &p.label, input, None);
         Parts {
             extra: vec![input],
             ..Parts::leaf(node)
